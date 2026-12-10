@@ -1,0 +1,33 @@
+package com.example.gallerypoc.provider.telegram
+
+import com.example.gallerypoc.core.backup.fault.FaultInjector
+import com.example.gallerypoc.core.backup.fault.FaultPoint
+import com.example.gallerypoc.core.backup.provider.ProviderAuthState
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+
+/**
+ * Wraps a gateway with the §12 fault points that sit around the TDLib send and the ack commit.
+ * The actual injector is debug-only; the release variant is a no-op.
+ */
+internal class FaultInjectingTdGateway(
+    private val delegate: TdGateway,
+    private val injector: FaultInjector,
+) : TdGateway {
+    override val authState: StateFlow<ProviderAuthState> get() = delegate.authState
+
+    override val updates: Flow<TdGatewayUpdate> = delegate.updates.map { update ->
+        if (update is TdGatewayUpdate.SendSucceeded) {
+            injector.trigger(FaultPoint.BEFORE_ACK_COMMIT)
+        }
+        update
+    }
+
+    override suspend fun send(request: TdSendRequest): TdSendHandle {
+        injector.trigger(FaultPoint.AFTER_BEGIN_UPLOAD_BEFORE_SEND)
+        val handle = delegate.send(request)
+        injector.trigger(FaultPoint.AFTER_TD_SEND_BEFORE_DB_COMMIT)
+        return handle
+    }
+}

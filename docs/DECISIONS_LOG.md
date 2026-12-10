@@ -42,3 +42,14 @@ One line per decision: date, decision, why. Defaults come from PRD ยง2.
 - **Database tests:** Robolectric 4.18.1 (MIT) runs in-memory Room tests as JVM unit tests. No emulator or device is attached (H-5), so the connected variant is not used.
 - **WAL:** `GalleryDatabase.open` sets `WRITE_AHEAD_LOGGING` explicitly; in-memory test databases keep Room's default because WAL does not apply to them.
 - **Verification blocker:** TDLib outputs are still missing (`/p0-01`, H-6), so the Telegram module guard stops full-project configuration. The database module was verified with the guard temporarily relaxed and restored before commit; full `assembleDebug` stays blocked until the TDLib build exists.
+
+## 2026-12-10 - Phase 0 provider seams and codecs (`/p0-04`)
+
+- **Neutral RemoteRef:** reused from `:core:model` (decided in `/p0-03`) instead of redefining it in `:core:backup`; `RemoteEntry` composes it with the parsed `CaptionV1`. The backup module must not depend on provider SDK types.
+- **Caption overflow:** PRD ง8.3 is authoritative: drop `name` first, then `album`. The step prompt's word "truncate" is implemented as those two field drops; no partial names or albums are emitted.
+- **Caption parser:** hand-written minimal JSON reader instead of a new dependency; it tolerates unknown keys (including nested values), requires the six identity fields, validates the lowercase 64-hex SHA-256, and rejects malformed/overlong captions as `null` so callers can count and skip.
+- **FaultInjector variants:** the real injector lives in `:core:backup` `src/debug`; `src/release` provides the same class with no parsing, no rules, no kill and no delay logic. Fault point/action/error types stay in `main` because their names are part of the test contract, not injector logic.
+- **Fault entry point:** debug-only `DebugFaultReceiver` (`fault` string extra, action `com.example.gallerypoc.DEBUG_FAULT`) and `DebugFaultEntryPoint.rules` as the debug-panel hook. The receiver exists only in the debug manifest and is exported for `adb`.
+- **Provider contract:** `ProviderContractTest` lives in `:core:backup` test fixtures; `:provider:fake` runs it and extends it with fake-specific scripted-behaviour tests. The fake stores test-sized byte arrays only.
+- **TdGateway auth:** `authState` exposes the neutral `ProviderAuthState` (with an `AuthorizationStep` for the auth UI), so `/p0-05` maps TDLib authorization states directly into the shared type.
+- **Verification blocker:** TDLib outputs are still missing (H-6). `:core:backup` and `:provider:fake` were verified with the Telegram module guard temporarily relaxed; the Telegram module's own JVM tests were verified with its TDLib-only probe temporarily excluded. Guard and probe restored before commit; full `assembleDebug`/root `testDebugUnitTest` stay blocked until the TDLib build exists.
