@@ -1,0 +1,263 @@
+package com.example.gallerypoc.core.database
+
+import android.util.Log
+import androidx.room.withTransaction
+import com.example.gallerypoc.core.database.entity.BackupRecordEntity
+import com.example.gallerypoc.core.database.entity.ContentBlobEntity
+import com.example.gallerypoc.core.database.entity.SyncCheckpointEntity
+import com.example.gallerypoc.core.database.entity.UploadAttemptEntity
+import com.example.gallerypoc.core.model.AttemptOutcome
+import com.example.gallerypoc.core.model.BackupEvent
+import com.example.gallerypoc.core.model.BackupReducer
+import com.example.gallerypoc.core.model.BackupState
+import com.example.gallerypoc.core.model.ClassifiedError
+import com.example.gallerypoc.core.model.Clock
+import com.example.gallerypoc.core.model.RemoteIndexEntry
+import com.example.gallerypoc.core.model.RemoteRef
+import com.example.gallerypoc.core.model.TargetStatus
+import com.example.gallerypoc.core.model.TransitionResult
+
+/**
+ * The PRD §6.8 contracts. Every method runs in one Room transaction, and record state changes
+ * only through [BackupReducer]: an illegal transition is logged and written as nothing.
+ */
+class BackupTransactions(
+    private val database: GalleryDatabase,
+    private val clock: Clock,
+) {
+    private val targets = database.backupTargetDao()
+    private val records = database.backupRecordDao()
+    private val attempts = database.uploadAttemptDao()
+    private val blobs = database.contentBlobDao()
+    private val checkpoints = database.syncCheckpointDao()
+
+    /** Creates a QUEUED record, or does nothing when (target, blob) already has one. */
+    suspend fun enqueueBackup(blobSha256: String, targetId: String): Long? = database.withTransaction {
+        if (records.findByTargetAndBlob(targetId, blobSha256) != null) {
+            return@withTransaction null
+        }
+        records.insert(
+            BackupRecordEntity(
+                targetId = targetId,
+                blobSha256 = blobSha256,
+                state = BackupState.QUEUED,
+                updatedAtMs = clock.nowMs(),
+            ),
+        )
+    }
+
+    suspend fun beginStaging(recordId: Long): Boolean = database.withTransaction {
+        val record = records.findById(recordId) ?: return@withTransaction false
+        val next = transition(record.state, BackupState.STAGING) ?: return@withTransaction false
+        records.updateState(recordId, next, clock.nowMs())
+        true
+    }
+
+    /**
+     * Write-ahead (PRD §6.8, §8.2): the attempt row and UPLOADING state commit before the caller
+     * is allowed to call `provider.upload()`. Repeating the same tx id returns the existing attempt.
+     */
+    suspend fun beginUpload(
+        recordId: Long,
+        clientTxId: String,
+        stagedFilePath: String,
+        stagedSha256: String,
+        stagedBytes: Long,
+    ): Long? = database.withTransaction {
+        attempts.findByTx(clientTxId)?.let { return@withTransaction it.attemptId }
+
+        val record = records.findById(recordId) ?: return@withTransaction null
+        val next = transition(record.state, BackupState.UPLOADING) ?: return@withTransaction null
+        val now = clock.nowMs()
+        val attemptNo = (attempts.latestForRecord(recordId)?.attemptNo ?: 0) + 1
+        val attemptId = attempts.insert(
+            UploadAttemptEntity(
+                recordId = recordId,
+                attemptNo = attemptNo,
+                clientTxId = clientTxId,
+                stagedFilePath = stagedFilePath,
+                stagedSha256 = stagedSha256,
+                stagedBytes = stagedBytes,
+                startedAtMs = now,
+                outcome = AttemptOutcome.IN_FLIGHT,
+            ),
+        )
+        records.beginUpload(recordId, next, clientTxId, now)
+        attemptId
+    }
+
+    /**
+     * Idempotent remote acknowledgement. Keyed by `client_tx_id`; an unknown tx or a repeated
+     * call is a safe no-op. UPLOADING goes through COMMITTING to BACKED_UP, all in one transaction.
+     */
+    suspend fun commitAck(clientTxId: String, remoteRef: RemoteRef): Boolean = database.withTransaction {
+        val attempt = attempts.findByTx(clientTxId) ?: return@withTransaction false
+        val record = records.findById(attempt.recordId) ?: return@withTransaction false
+        val now = clock.nowMs()
+
+        if (record.state == BackupState.BACKED_UP || record.state == BackupState.INTEGRITY_VERIFIED) {
+            if (attempt.outcome == AttemptOutcome.IN_FLIGHT) {
+                attempts.complete(clientTxId, AttemptOutcome.SUCCEEDED, now)
+            }
+            return@withTransaction true
+        }
+        if (attempt.outcome != AttemptOutcome.IN_FLIGHT) return@withTransaction false
+
+        // Validate the whole chain before the first write so an early return cannot leave a
+        // half-applied state behind.
+        val finalState = when (record.state) {
+            BackupState.UPLOADING -> {
+                val committing = transition(record.state, BackupState.COMMITTING)
+                    ?: return@withTransaction false
+                val backedUp = transition(committing, BackupState.BACKED_UP)
+                    ?: return@withTransaction false
+                records.updateState(record.recordId, committing, now)
+                backedUp
+            }
+            // Startup recovery may have already moved the record; BACKED_UP is still legal there.
+            else -> transition(record.state, BackupState.BACKED_UP) ?: return@withTransaction false
+        }
+        records.applyRemoteRef(
+            recordId = record.recordId,
+            state = finalState,
+            messageId = remoteRef.messageId,
+            fileUniqueId = remoteRef.fileUniqueId,
+            thumbUniqueId = remoteRef.thumbUniqueId,
+            acknowledgedAtMs = now,
+            now = now,
+        )
+        attempts.complete(clientTxId, AttemptOutcome.SUCCEEDED, now)
+        true
+    }
+
+    /** Applies a PRD §8.4 classification. Only an IN_FLIGHT attempt can fail. */
+    suspend fun markFailure(clientTxId: String, classified: ClassifiedError): Boolean = database.withTransaction {
+        val attempt = attempts.findByTx(clientTxId) ?: return@withTransaction false
+        if (attempt.outcome != AttemptOutcome.IN_FLIGHT) return@withTransaction false
+
+        val record = records.findById(attempt.recordId) ?: return@withTransaction false
+        val next = transition(record.state, classified.state) ?: return@withTransaction false
+        val now = clock.nowMs()
+        records.applyFailure(
+            recordId = record.recordId,
+            state = next,
+            pauseReason = classified.pauseReason,
+            retryCount = classified.retryCount,
+            nextRetryAtMs = classified.nextRetryAtMs,
+            now = now,
+        )
+        attempts.complete(clientTxId, AttemptOutcome.FAILED, now)
+        true
+    }
+
+    /**
+     * PRD §8.6 step 1, database part: every IN_FLIGHT attempt forces its parent record to
+     * RECONCILIATION_REQUIRED before any retry. Attempts stay IN_FLIGHT until reconciliation
+     * decides their outcome; the returned list tells the engine which staging files to keep.
+     */
+    suspend fun startupRecovery(): List<UploadAttemptEntity> = database.withTransaction {
+        val inFlight = attempts.listInFlight()
+        val now = clock.nowMs()
+        for (attempt in inFlight) {
+            val record = records.findById(attempt.recordId) ?: continue
+            val next = transition(record.state, BackupState.RECONCILIATION_REQUIRED) ?: continue
+            records.updateState(record.recordId, next, now)
+        }
+        inFlight
+    }
+
+    /**
+     * Upserts blobs and BACKED_UP records for one remote index page, then advances the target's
+     * cursor in the same transaction. Existing records keep an already stronger state and are only
+     * updated when the reducer permits BACKED_UP.
+     */
+    suspend fun applyRemoteIndexPage(
+        targetId: String,
+        entries: List<RemoteIndexEntry>,
+        cursor: String?,
+    ): Int = database.withTransaction {
+        val now = clock.nowMs()
+        var applied = 0
+        for (entry in entries) {
+            blobs.insertIgnore(
+                ContentBlobEntity(
+                    sha256 = entry.blobSha256,
+                    sizeBytes = entry.sizeBytes,
+                    mimeType = entry.mimeType,
+                    firstSeenAtMs = now,
+                ),
+            )
+            val existing = records.findByTargetAndBlob(targetId, entry.blobSha256)
+            if (existing == null) {
+                records.insert(
+                    BackupRecordEntity(
+                        targetId = targetId,
+                        blobSha256 = entry.blobSha256,
+                        state = BackupState.BACKED_UP,
+                        remoteMessageId = entry.remoteRef.messageId,
+                        remoteFileUniqueId = entry.remoteRef.fileUniqueId,
+                        remoteThumbUniqueId = entry.remoteRef.thumbUniqueId,
+                        remoteAcknowledgedAtMs = now,
+                        updatedAtMs = now,
+                    ),
+                )
+            } else {
+                val state = when (existing.state) {
+                    BackupState.BACKED_UP, BackupState.INTEGRITY_VERIFIED -> existing.state
+                    else -> transition(existing.state, BackupState.BACKED_UP) ?: continue
+                }
+                records.applyRemoteRef(
+                    recordId = existing.recordId,
+                    state = state,
+                    messageId = entry.remoteRef.messageId,
+                    fileUniqueId = entry.remoteRef.fileUniqueId,
+                    thumbUniqueId = entry.remoteRef.thumbUniqueId,
+                    acknowledgedAtMs = now,
+                    now = now,
+                )
+            }
+            applied++
+        }
+        if (cursor != null) {
+            checkpoints.upsert(
+                SyncCheckpointEntity(
+                    key = SyncCheckpointKeys.remoteIndexCursor(targetId),
+                    value = cursor,
+                    updatedAtMs = now,
+                ),
+            )
+        }
+        applied
+    }
+
+    /**
+     * Deactivates a target. ACCESS_LOST also bulk-moves every record whose state machine allows
+     * REMOTE_ACCESS_LOST; INACTIVE_ACCOUNT_CHANGED leaves old records untouched (G12).
+     */
+    suspend fun deactivateTarget(targetId: String, status: TargetStatus): Boolean = database.withTransaction {
+        if (targets.find(targetId) == null) return@withTransaction false
+        targets.updateStatus(targetId = targetId, isActive = false, status = status)
+
+        if (status == TargetStatus.ACCESS_LOST) {
+            val now = clock.nowMs()
+            for (record in records.listByTarget(targetId)) {
+                val next = transition(record.state, BackupState.REMOTE_ACCESS_LOST) ?: continue
+                records.updateState(record.recordId, next, now)
+            }
+        }
+        true
+    }
+
+    private fun transition(from: BackupState, to: BackupState): BackupState? =
+        when (val result = BackupReducer.reduce(from, BackupEvent(to))) {
+            is TransitionResult.Allowed -> result.state
+            is TransitionResult.Illegal -> {
+                Log.w(TAG, "Illegal backup transition ${result.from.name} -> ${result.to.name}")
+                null
+            }
+        }
+
+    private companion object {
+        const val TAG = "BackupTransactions"
+    }
+}

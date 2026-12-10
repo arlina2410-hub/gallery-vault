@@ -54,3 +54,22 @@ enum class DestinationType {
     SAVED_MESSAGES,
     PRIVATE_CHANNEL,
 }
+
+/** Local media kind. PRD §6.1. */
+enum class MediaType {
+    PHOTO,
+    VIDEO,
+}
+
+/** Encryption mode of one backup target. PRD §6.3, §9.3 (D-05). */
+enum class EncryptionMode {
+    NONE_DISCLOSED,
+    APP_AEAD_V1,
+}
+
+/** Restore name-collision policy. PRD §6.6, §7.2. */
+enum class ConflictPolicy {
+    AUTO_RENAME,
+    ASK,
+    SKIP,
+}

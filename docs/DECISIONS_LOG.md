@@ -28,3 +28,17 @@ One line per decision: date, decision, why. Defaults come from PRD §2.
 - **Restore table:** §7.2 shows only the happy chain plus error/user exits. `LegalTransitions.restore` allows every non-terminal state → `FAILED_RETRYABLE` / `FAILED_PERMANENT` / `CANCELLED`, `FAILED_RETRYABLE` → `PENDING` for a retry, and no exits from `COMPLETED` / `FAILED_PERMANENT` / `CANCELLED`.
 - **Reducer API:** callers pass the target chosen by the coordinator or classifier (`BackupEvent(target)`, `RestoreEvent(target)`); the pure reducer only enforces the table and returns no state on an illegal transition.
 - **Size pre-check boundary:** a file exactly at the account limit passes the soft pre-check (`>` comparison); the server error remains authoritative per §8.2.
+
+## 2026-12-10 — Phase 0 database (`/p0-03`)
+
+- **Shared model types:** `RemoteRef`, `RemoteIndexEntry`, `MediaType`, `EncryptionMode` and `ConflictPolicy` live in `:core:model` because both `:core:database` and the future `:core:backup` engine need them, and `:core:database` must not depend on `:core:backup`.
+- **Generated keys:** `backup_records.record_id`, `upload_attempts.attempt_id` and `restore_jobs.restore_id` are `INTEGER PRIMARY KEY AUTOINCREMENT`; the PRD does not fix their type. `client_tx_id` remains the UUID string that keys acks and reconciliation; `backup_targets.target_id` stays a TEXT UUID per §6.3.
+- **`provider_type`:** free TEXT identifier (for example `telegram`), because §6.3 enumerates no provider values; `account_identifier` stores the Telegram user id, never a phone number.
+- **Restore FK:** `restore_jobs.record_id` cascades on record delete. A restore job has no meaning without its record, and §7.1 says dismiss deletes the record.
+- **Remote-index dedupe:** `applyRemoteIndexPage` creates `BACKED_UP` records for new blobs. For an existing record it rewrites remote fields and state only when the §7.1 reducer allows `BACKED_UP` (already backed up or reconciling); otherwise the record is left untouched. The engine's index-before-enqueue order is the dedupe path; the reducer is never bypassed.
+- **Target uniqueness with NULL chat:** SQLite treats NULLs as distinct, so the §6.3 unique index does not prevent duplicate `SAVED_MESSAGES` targets with `destination_chat_id = NULL`. The PRD NULL semantics are kept; target creation (auth step) must look up before inserting.
+- **`deactivateTarget`:** `ACCESS_LOST` bulk-applies `REMOTE_ACCESS_LOST` only where the reducer allows it; `INACTIVE_ACCOUNT_CHANGED` leaves old records untouched (G12). Bulk `AUTH_REQUIRED` moves come from auth events, not from this method.
+- **`markFailure` errors:** the normative signature carries only `ClassifiedError`; `last_error_code` / `last_error_message` are written by the upload engine when it has a sanitized `ProviderError`, so no PII enters the database layer.
+- **Database tests:** Robolectric 4.18.1 (MIT) runs in-memory Room tests as JVM unit tests. No emulator or device is attached (H-5), so the connected variant is not used.
+- **WAL:** `GalleryDatabase.open` sets `WRITE_AHEAD_LOGGING` explicitly; in-memory test databases keep Room's default because WAL does not apply to them.
+- **Verification blocker:** TDLib outputs are still missing (`/p0-01`, H-6), so the Telegram module guard stops full-project configuration. The database module was verified with the guard temporarily relaxed and restored before commit; full `assembleDebug` stays blocked until the TDLib build exists.
