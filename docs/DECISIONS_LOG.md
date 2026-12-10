@@ -1,0 +1,30 @@
+# Decisions log
+
+One line per decision: date, decision, why. Defaults come from PRD §2.
+
+## 2026-12-09 — Phase 0 bootstrap (`/p0-00`)
+
+- **Environment (host):** Windows 10 x64 with **4 GB RAM**. `java` was not on PATH and no JDK was installed; a local Temurin JDK 21.0.13 was unpacked to `%LOCALAPPDATA%\gallery-vault-tools\jdk-21.0.13.1+2` and used via `JAVA_HOME`. Android SDK at `%LOCALAPPDATA%\Android\Sdk` with platforms `android-36` and `android-37.0`, build-tools `36.0.0`, platform-tools; **no NDK and no cmdline-tools**. `git` 2.46.2. WSL2 Ubuntu is installed (stopped). `bash`, `cmake`, `php`, `perl`, `gperf` are absent on the Windows side. NDK r28+ is not installed yet, but the SDK directory is writable and the network is reachable, so it can be installed once `cmdline-tools` is added. The SDK reports platform 36 from the folder `platforms/android-36-2` (inconsistent location warning, still compiles).
+- **Low-RAM tuning:** Gradle heap is capped at 1280 MB, Kotlin daemon at 1024 MB, `org.gradle.parallel=false`, `org.gradle.workers.max=2`. A 4 GB host cannot run the default 4 GB heap plus the Kotlin daemon.
+- **TDLib build host:** native TDLib cannot be built on the Windows side as-is; use WSL2 Ubuntu or the official Dockerfile (tracked as H-6 in `docs/HUMAN_TASKS.md`).
+- **Toolchain pins:** AGP 9.5.3, Gradle 9.9.3, Kotlin 2.5.0, KSP 2.3.15, Hilt 2.61, Room 2.8.5, WorkManager 2.12.0, Compose BOM 2026.12.00, coroutines 1.11.0 — latest stable versions at implementation time (PRD D-07). AGP 9.5 supports up to API 37 and JDK 17+.
+- **AGP 9 built-in Kotlin:** Android modules do **not** apply `org.jetbrains.kotlin.android` (incompatible with AGP 9's new DSL). Compose and JVM modules apply `org.jetbrains.kotlin.plugin.compose` / `org.jetbrains.kotlin.jvm` at 2.5.0, which aligns KGP across the build.
+- **SDK levels:** `minSdk = 29` (D-01), `targetSdk = 36`, `compileSdk = 36` (installed platform; AGP 9.5 supports 37 if a dependency demands it later).
+- **Room:** dependencies use KSP; schema export is configured with the `room.schemaLocation` KSP argument instead of the Room Gradle plugin, reducing plugin/AGP compatibility surface. Revisit in `/p0-03` if schema export needs the official plugin.
+- **ABI splits:** enabled globally as required by `/p0-00` — `arm64-v8a`, `armeabi-v7a`, `x86_64`, plus universal APK. PRD §14 still governs release ABIs (x86_64 debug only).
+- **Secrets:** `TG_API_ID`/`TG_API_HASH` are read from `local.properties`, then environment variables, with empty defaults (`0` / `""`) so PR and debug builds work without credentials. They are written to `BuildConfig` only and never logged.
+- **App label:** `Gallery POC` placeholder; the public name is undecided (D-12) and must not contain "Telegram".
+
+## 2026-12-09 — Phase 0 TDLib build (`/p0-01`)
+
+- **Pin:** TDLib `v1.8.71` commit `b04fce43724cbbe58646f8a1966bb8fc9c3c2a6d`, NDK `28.2.13676358` (r28c, 16 KB-aligned by default), OpenSSL `openssl-3.5.10` (latest 3.5 LTS), API 29, ABIs `arm64-v8a armeabi-v7a x86_64`. Why: D-08 requires one exact commit and no third-party AARs; r28+ is needed for 16 KB pages.
+- **LTO off for Phase 0:** `BUILD_FLAGS` sets `TD_ENABLE_LTO=OFF`; the wrapper removes the hardcoded `-flto -Oz` from TDLib's Android example. Why: the owner host has 4 GB RAM and cannot complete the full-LTO link reliably. Re-enable on a larger runner before release; cached outputs are keyed by the pin, so the change invalidates them.
+- **x86_64 is debug-only:** the library exposes `arm64-v8a`/`armeabi-v7a` to all variants and adds `x86_64` only in debug. Why: PRD §14 release ABIs and local emulator smoke tests.
+
+## 2026-12-10 — Phase 0 model and state machines (`/p0-02`)
+
+- **Retry budget:** `priorRetries` counts retries already made. Transient failures schedule retries 1–8 (30 s, 2 m, 10 m, 30 m, 2 h, then 6 h cap); the failure after the 8th retry yields `NEEDS_ATTENTION`. Unknown errors use the same schedule but stop after 3 retries. Non-retry outcomes (auth, access lost, too large, rate limit, pause) keep `retry_count` unchanged so they do not consume the transient budget.
+- **403 on Saved Messages:** PRD §8.4 scopes 403 / `CHAT_WRITE_FORBIDDEN` / `CHANNEL_PRIVATE` to non-Saved-Messages destinations. A 403 on Saved Messages falls through to the unknown row (`FAILED_RETRYABLE`, then `NEEDS_ATTENTION` after 3).
+- **Restore table:** §7.2 shows only the happy chain plus error/user exits. `LegalTransitions.restore` allows every non-terminal state → `FAILED_RETRYABLE` / `FAILED_PERMANENT` / `CANCELLED`, `FAILED_RETRYABLE` → `PENDING` for a retry, and no exits from `COMPLETED` / `FAILED_PERMANENT` / `CANCELLED`.
+- **Reducer API:** callers pass the target chosen by the coordinator or classifier (`BackupEvent(target)`, `RestoreEvent(target)`); the pure reducer only enforces the table and returns no state on an illegal transition.
+- **Size pre-check boundary:** a file exactly at the account limit passes the soft pre-check (`>` comparison); the server error remains authoritative per §8.2.
