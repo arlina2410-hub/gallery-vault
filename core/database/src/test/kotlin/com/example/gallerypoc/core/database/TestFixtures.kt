@@ -32,9 +32,10 @@ internal fun testTarget(
     accountIdentifier: String = "user-1",
     destinationChatId: String? = null,
     status: TargetStatus = TargetStatus.ACTIVE,
+    providerType: String = "fake",
 ): BackupTargetEntity = BackupTargetEntity(
     targetId = targetId,
-    providerType = "fake",
+    providerType = providerType,
     accountIdentifier = accountIdentifier,
     destinationType = DestinationType.SAVED_MESSAGES,
     destinationChatId = destinationChatId,

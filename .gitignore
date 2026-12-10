@@ -1,0 +1,31 @@
+# Gradle / Android
+.gradle/
+.kotlin/
+build/
+*/build/
+**/build/
+local.properties
+.cxx/
+captures/
+.externalNativeBuild/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Secrets / signing
+*.jks
+*.keystore
+*.p12
+*.pepk
+
+# TDLib build outputs (third_party/tdlib.pin stays tracked)
+third_party/*.so
+third_party/tdlib/
+third_party/openssl/
+third_party/build/
+
+# OS
+.DS_Store
+Thumbs.db

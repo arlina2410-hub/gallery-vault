@@ -18,7 +18,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.test.assertFailsWith
-
 class FaultInjectingTdGatewayTest {
     private val delegate = FakeTdGateway()
     private val injector = FaultInjector(killProcess = { error("KILL_PROCESS must not run in tests") })
@@ -84,7 +83,21 @@ class FaultInjectingTdGatewayTest {
         override val authState: StateFlow<ProviderAuthState> =
             MutableStateFlow(ProviderAuthState.Ready)
 
+        override val account: StateFlow<TelegramAccount?> = MutableStateFlow(null)
+
         override val updates: Flow<TdGatewayUpdate> = flowOf(update)
+
+        override suspend fun submitPhone(phoneNumber: String) = Unit
+
+        override suspend fun submitCode(code: String) = Unit
+
+        override suspend fun submitPassword(password: String) = Unit
+
+        override suspend fun submitEmail(email: String) = Unit
+
+        override suspend fun submitEmailCode(code: String) = Unit
+
+        override suspend fun logOut() = Unit
 
         override suspend fun send(request: TdSendRequest) = TdSendHandle(request.clientTxId, 1)
     }

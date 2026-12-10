@@ -1,0 +1,10 @@
+# Copy to local.properties (git-ignored) and fill in locally.
+# The real file must never be committed.
+#
+# Android SDK location (required).
+sdk.dir=/path/to/Android/Sdk
+#
+# Telegram API credentials from https://my.telegram.org (H-1 in docs/HUMAN_TASKS.md).
+# Leave empty for PR/debug builds that do not log in.
+TG_API_ID=
+TG_API_HASH=

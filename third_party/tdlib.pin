@@ -1,0 +1,18 @@
+# Pinned native build inputs. Consumed by tools/build-tdlib.sh and CI.
+# Change a value here, not in the scripts, then rebuild and update docs/tdlib-notes.md.
+TDLIB_REPO=https://github.com/tdlib/td
+TDLIB_COMMIT=b04fce43724cbbe58646f8a1966bb8fc9c3c2a6d
+TDLIB_VERSION=1.8.71
+NDK_VERSION=28.2.13676358
+OPENSSL_VERSION=openssl-3.5.10
+# Installed by TDLib example/android/fetch-sdk.sh; part of the toolchain cache key.
+SDK_PLATFORM=android-34
+SDK_BUILD_TOOLS=34.0.0
+SDK_CMDLINE_TOOLS=13114758
+SDK_CMAKE_VERSION=3.22.1
+ANDROID_API_LEVEL=29
+ABIS="arm64-v8a armeabi-v7a x86_64"
+# Upstream example/android hardcodes RelWithDebInfo, PCH and -flto -Oz.
+# LTO is disabled for Phase 0 to fit the 4 GB build host; see docs/tdlib-notes.md.
+# Keep these in the cache key so a change in build flags forces a rebuild.
+BUILD_FLAGS="-DCMAKE_BUILD_TYPE=RelWithDebInfo -DTD_ENABLE_PCH=ON -DTD_ENABLE_LTO=OFF"

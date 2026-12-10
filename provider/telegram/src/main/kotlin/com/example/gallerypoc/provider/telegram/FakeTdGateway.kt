@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.asStateFlow
 /** In-memory [TdGateway] for JVM tests; makes no TDLib calls. */
 internal class FakeTdGateway : TdGateway {
     private val auth = MutableStateFlow<ProviderAuthState>(ProviderAuthState.Ready)
+    private val accountFlow = MutableStateFlow<TelegramAccount?>(
+        TelegramAccount(userId = 1L, isPremium = false, savedMessagesChatId = 2L),
+    )
     private val updateFlow = MutableSharedFlow<TdGatewayUpdate>(extraBufferCapacity = 64)
     private var nextPendingMessageId = 1L
 
@@ -22,9 +25,41 @@ internal class FakeTdGateway : TdGateway {
 
     val sentRequests = mutableListOf<TdSendRequest>()
 
+    /** Test-only audit of submitted credentials. Production never stores them. */
+    val submittedPhones = mutableListOf<String>()
+    val submittedCodes = mutableListOf<String>()
+    val submittedPasswords = mutableListOf<String>()
+    val submittedEmails = mutableListOf<String>()
+
     override val authState: StateFlow<ProviderAuthState> = auth.asStateFlow()
 
+    override val account: StateFlow<TelegramAccount?> = accountFlow.asStateFlow()
+
     override val updates: Flow<TdGatewayUpdate> = updateFlow.asSharedFlow()
+
+    override suspend fun submitPhone(phoneNumber: String) {
+        submittedPhones += phoneNumber
+    }
+
+    override suspend fun submitCode(code: String) {
+        submittedCodes += code
+    }
+
+    override suspend fun submitPassword(password: String) {
+        submittedPasswords += password
+    }
+
+    override suspend fun submitEmail(email: String) {
+        submittedEmails += email
+    }
+
+    override suspend fun submitEmailCode(code: String) {
+        submittedCodes += code
+    }
+
+    override suspend fun logOut() {
+        auth.value = ProviderAuthState.SignedOut
+    }
 
     override suspend fun send(request: TdSendRequest): TdSendHandle {
         sendError?.let { error ->
@@ -48,6 +83,10 @@ internal class FakeTdGateway : TdGateway {
 
     fun setAuthState(state: ProviderAuthState) {
         auth.value = state
+    }
+
+    fun setAccount(account: TelegramAccount?) {
+        accountFlow.value = account
     }
 
     suspend fun emit(update: TdGatewayUpdate) {

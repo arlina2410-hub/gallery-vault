@@ -1,0 +1,127 @@
+name: Build debug APKs
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: 'platforms;android-37.1 build-tools;37.0.0'
+
+      - name: Install TDLib build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gperf php-cli ninja-build cmake perl unzip llvm
+
+      - name: Cache TDLib outputs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/tdlib
+          key: tdlib-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('third_party/tdlib.pin', 'tools/build-tdlib.sh') }}
+          restore-keys: |
+            tdlib-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Validate cache or build TDLib
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x tools/*.sh
+          # shellcheck disable=SC1091
+          . third_party/tdlib.pin
+          valid=1
+          for abi in $ABIS; do
+            if [ ! -f "third_party/tdlib/libs/$abi/libtdjni.so" ]; then
+              echo "Missing libtdjni.so for $abi"
+              valid=0
+            fi
+          done
+          for java_file in Client.java TdApi.java; do
+            if [ ! -f "third_party/tdlib/java/org/drinkless/tdlib/$java_file" ]; then
+              echo "Missing generated $java_file"
+              valid=0
+            fi
+          done
+          cached_commit="$(sed -n 's/^TDLIB_COMMIT=//p' third_party/tdlib/.build-info 2>/dev/null || true)"
+          if [ "$cached_commit" != "$TDLIB_COMMIT" ]; then
+            echo "Cached TDLib commit '$cached_commit' does not match pin '$TDLIB_COMMIT'"
+            valid=0
+          fi
+          if [ "$valid" -ne 1 ]; then
+            rm -rf third_party/tdlib
+            tools/build-tdlib.sh
+          fi
+          tools/check-16kb.sh
+
+      - name: Unit tests and debug APKs
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+
+      - name: Verify debug APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          ARM64_APK=app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+          UNIVERSAL_APK=app/build/outputs/apk/debug/app-universal-debug.apk
+          for apk in "$ARM64_APK" "$UNIVERSAL_APK"; do
+            test -f "$apk" || { echo "Missing $apk"; exit 1; }
+            unzip -l "$apk" > build/apk-contents.txt
+            grep -q 'lib/arm64-v8a/libtdjni.so' build/apk-contents.txt || { echo "$apk lacks arm64 libtdjni.so"; exit 1; }
+          done
+          AAPT2="$(ls "$ANDROID_SDK_ROOT"/build-tools/*/aapt2 | sort -V | tail -1)"
+          for apk in "$ARM64_APK" "$UNIVERSAL_APK"; do
+            "$AAPT2" dump badging "$apk" > build/apk-badging.txt
+            grep -q "package: name='com.example.gallerypoc'" build/apk-badging.txt || { echo "$apk has the wrong package"; exit 1; }
+          done
+          rm -rf build/apk-libs
+          unzip -q "$UNIVERSAL_APK" 'lib/*/libtdjni.so' -d build/apk-libs
+          tools/check-16kb.sh build/apk-libs/lib
+
+      - name: Write build manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC1091
+          . third_party/tdlib.pin
+          jq -n \
+            --arg repository_sha "$GITHUB_SHA" \
+            --arg build_type "debug" \
+            --arg tdlib_commit "$TDLIB_COMMIT" \
+            --arg ndk_version "$NDK_VERSION" \
+            --arg arm64_apk "app-arm64-v8a-debug.apk" \
+            --arg universal_apk "app-universal-debug.apk" \
+            '{repository_sha: $repository_sha, build_type: $build_type, tdlib_commit: $tdlib_commit, ndk_version: $ndk_version, apks: {arm64_v8a: $arm64_apk, universal: $universal_apk}}' \
+            > build-manifest.json
+          cat build-manifest.json
+
+      - name: Upload debug APKs and manifest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: galleryvault-debug-apks
+          path: |
+            app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+            app/build/outputs/apk/debug/app-universal-debug.apk
+            build-manifest.json
+          if-no-files-found: error

@@ -8,12 +8,27 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Thin Kotlin seam over TDLib (PRD §4.3). No code outside this package may touch `org.drinkless`.
- * The Phase 0 implementation will wrap one process-wide TDLib client behind this interface.
+ * One process-wide TDLib client lives behind this interface.
  */
 internal interface TdGateway {
     val authState: StateFlow<ProviderAuthState>
 
+    /** Authorized Telegram account, available after [authState] reaches Ready. */
+    val account: StateFlow<TelegramAccount?>
+
     val updates: Flow<TdGatewayUpdate>
+
+    suspend fun submitPhone(phoneNumber: String)
+
+    suspend fun submitCode(code: String)
+
+    suspend fun submitPassword(password: String)
+
+    suspend fun submitEmail(email: String)
+
+    suspend fun submitEmailCode(code: String)
+
+    suspend fun logOut()
 
     /** Hands the document to TDLib. Returns after TDLib accepts the request, not after the ack. */
     suspend fun send(request: TdSendRequest): TdSendHandle

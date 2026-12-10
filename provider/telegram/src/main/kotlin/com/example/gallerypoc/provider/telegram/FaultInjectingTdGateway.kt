@@ -17,12 +17,26 @@ internal class FaultInjectingTdGateway(
 ) : TdGateway {
     override val authState: StateFlow<ProviderAuthState> get() = delegate.authState
 
+    override val account: StateFlow<TelegramAccount?> get() = delegate.account
+
     override val updates: Flow<TdGatewayUpdate> = delegate.updates.map { update ->
         if (update is TdGatewayUpdate.SendSucceeded) {
             injector.trigger(FaultPoint.BEFORE_ACK_COMMIT)
         }
         update
     }
+
+    override suspend fun submitPhone(phoneNumber: String) = delegate.submitPhone(phoneNumber)
+
+    override suspend fun submitCode(code: String) = delegate.submitCode(code)
+
+    override suspend fun submitPassword(password: String) = delegate.submitPassword(password)
+
+    override suspend fun submitEmail(email: String) = delegate.submitEmail(email)
+
+    override suspend fun submitEmailCode(code: String) = delegate.submitEmailCode(code)
+
+    override suspend fun logOut() = delegate.logOut()
 
     override suspend fun send(request: TdSendRequest): TdSendHandle {
         injector.trigger(FaultPoint.AFTER_BEGIN_UPLOAD_BEFORE_SEND)
