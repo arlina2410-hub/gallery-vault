@@ -64,6 +64,18 @@ cd "$TD_SRC/example/android"
 if [[ "$BUILD_FLAGS" == *"-DTD_ENABLE_LTO=OFF"* ]]; then
   sed -i 's|string(APPEND CMAKE_CXX_FLAGS_RELWITHDEBINFO " -flto -Oz")|# -flto -Oz removed: TD_ENABLE_LTO=OFF|' CMakeLists.txt
 fi
+# NDK r28 still links armeabi-v7a LOAD segments at 4 KB by default.
+# Make the packaged JNI library use 16 KB pages so the alignment check passes.
+if ! grep -Fq 'target_link_options(tdjni PRIVATE "-Wl,-z,max-page-size=16384")' CMakeLists.txt; then
+  if ! grep -Fq '  add_library(tdjni SHARED "${TD_DIR}/example/java/td_jni.cpp")' CMakeLists.txt; then
+    echo "ERROR: could not find the TDLib JNI target in example/android/CMakeLists.txt." >&2
+    exit 1
+  fi
+  sed -i '/^  add_library(tdjni SHARED "${TD_DIR}\/example\/java\/td_jni.cpp")$/a\
+  if(ANDROID_ABI STREQUAL "armeabi-v7a")\
+    target_link_options(tdjni PRIVATE "-Wl,-z,max-page-size=16384")\
+  endif()' CMakeLists.txt
+fi
 export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-2}"
 
 if [[ ! -x "$SDK/ndk/$NDK_VERSION/ndk-build" ]]; then
