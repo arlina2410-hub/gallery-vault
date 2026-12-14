@@ -143,10 +143,10 @@ class UploadEngineTest {
         // A slow send keeps the only permit busy so the second item cannot start before pause.
         val behavior = FakeProviderBehavior().apply { uploadDelayMs = 10_000 }
         val first = newRecord(SHA_A)
-        val second = newRecord(SHA_B)
         startEngine(behavior, maxConcurrency = 1)
 
         awaitState(first, BackupState.UPLOADING)
+        val second = newRecord(SHA_B)
         engine().pause()
         delay(100)
         assertEquals(BackupState.QUEUED, records().findById(second)?.state)
@@ -198,18 +198,19 @@ class UploadEngineTest {
 
     @Test
     fun `auth loss marks queued records AUTH_REQUIRED and re-auth resumes them`() = runBlocking {
-        val behavior = FakeProviderBehavior().apply { uploadDelayMs = 200 }
+        val behavior = FakeProviderBehavior().apply { uploadDelayMs = 500 }
         val first = newRecord(SHA_A)
-        val second = newRecord(SHA_B)
         startEngine(behavior, maxConcurrency = 1)
         awaitState(first, BackupState.UPLOADING)
+        val second = newRecord(SHA_B)
 
         provider().setAuthState(ProviderAuthState.SignedOut)
         awaitState(first, BackupState.AUTH_REQUIRED)
         awaitState(second, BackupState.AUTH_REQUIRED)
 
         // Wait for the in-flight fake upload to finish before re-queuing.
-        delay(250)
+        delay(600)
+        behavior.uploadDelayMs = 0
         transactions.requeueAuthRequired(TARGET_ID)
         provider().setAuthState(ProviderAuthState.Ready)
         awaitState(first, BackupState.BACKED_UP)
