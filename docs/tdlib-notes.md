@@ -27,6 +27,10 @@ RAM, then update the pin, the notes and the cache key.
 `tools/check-16kb.sh` runs `llvm-readelf -lW` and requires every `LOAD` segment
 to have `p_align >= 0x4000`.
 
+The TDLib build script adds `-Wl,-z,max-page-size=16384` to the `tdjni` linker
+options for `armeabi-v7a`. NDK r28 already aligns the other configured ABIs, but
+32-bit ARM needs this explicit linker option.
+
 | ABI | LOAD `p_align` | Result |
 |---|---|---|
 | `arm64-v8a` | pending | pending |
