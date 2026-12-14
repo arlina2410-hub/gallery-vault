@@ -4,8 +4,10 @@ import com.example.gallerypoc.core.model.AttemptOutcome
 import com.example.gallerypoc.core.model.BackupState
 import com.example.gallerypoc.core.model.ClassifiedError
 import com.example.gallerypoc.core.model.FakeClock
+import com.example.gallerypoc.core.model.HashStatus
 import com.example.gallerypoc.core.model.PauseReason
 import com.example.gallerypoc.core.model.RemoteRef
+import com.example.gallerypoc.core.model.SourceStatus
 import com.example.gallerypoc.core.model.TargetStatus
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -294,5 +296,28 @@ class BackupTransactionsTest {
     @Test
     fun deactivatingUnknownTargetDoesNothing() = runBlocking {
         assertFalse(transactions.deactivateTarget("missing", TargetStatus.ACCESS_LOST))
+    }
+
+    @Test
+    fun startupRecoveryReturnsStrandedStagingRecordToQueued() = runBlocking {
+        val recordId = queuedRecord()
+        assertTrue(transactions.beginStaging(recordId))
+
+        assertTrue(transactions.startupRecovery().isEmpty())
+        assertEquals(BackupState.QUEUED, db.backupRecordDao().findById(recordId)?.state)
+    }
+
+    @Test
+    fun markLocalSourceModifiedUpdatesMediaForRehashWithoutTouchingRecord() = runBlocking {
+        db.contentBlobDao().insertIgnore(testBlob(TEST_SHA_A))
+        db.localMediaDao().upsert(testMedia())
+        val recordId = checkNotNull(transactions.enqueueBackup(TEST_SHA_A, TEST_TARGET_ID))
+
+        assertTrue(transactions.markLocalSourceModified("external_primary", 1))
+
+        val media = db.localMediaDao().find("external_primary", 1)
+        assertEquals(SourceStatus.MODIFIED, media?.sourceStatus)
+        assertEquals(HashStatus.PENDING, media?.hashStatus)
+        assertEquals(BackupState.QUEUED, db.backupRecordDao().findById(recordId)?.state)
     }
 }

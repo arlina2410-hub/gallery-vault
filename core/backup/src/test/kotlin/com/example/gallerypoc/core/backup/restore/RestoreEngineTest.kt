@@ -50,7 +50,7 @@ class RestoreEngineTest {
     private val clock = FakeClock(1_000)
 
     @Before
-    fun setUp() = runBlocking {
+    fun setUp() = runBlocking<Unit> {
         database = Room.inMemoryDatabaseBuilder(
             RuntimeEnvironment.getApplication(),
             GalleryDatabase::class.java,

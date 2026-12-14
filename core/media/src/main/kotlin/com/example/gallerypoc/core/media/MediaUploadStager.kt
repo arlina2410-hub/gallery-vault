@@ -2,8 +2,11 @@ package com.example.gallerypoc.core.media
 
 import android.content.Context
 import android.net.Uri
+import com.example.gallerypoc.core.database.BackupTransactions
 import com.example.gallerypoc.core.database.GalleryDatabase
+import com.example.gallerypoc.core.model.Clock
 import com.example.gallerypoc.core.model.StageOutcome
+import com.example.gallerypoc.core.model.SystemClock
 import com.example.gallerypoc.core.model.UploadStager
 import java.io.File
 
@@ -16,10 +19,12 @@ class MediaUploadStager(
     private val database: GalleryDatabase,
     stagingDir: File = File(context.filesDir, "staging"),
     private val thumbnailDir: File = File(context.cacheDir, "thumbnails"),
+    clock: Clock = SystemClock,
 ) : UploadStager {
     private val appContext = context.applicationContext
     private val stagingManager = StagingManager(stagingDir)
     private val thumbnailGenerator = ThumbnailGenerator(appContext, thumbnailDir)
+    private val transactions = BackupTransactions(database, clock)
 
     override suspend fun stage(blobSha256: String): StageOutcome {
         val media = database.localMediaDao().findFirstByBlob(blobSha256)
@@ -46,7 +51,10 @@ class MediaUploadStager(
                     thumbnailHeight = ready?.thumbnail?.height ?: 0,
                 )
             }
-            StagingResult.SourceChanged -> StageOutcome.SourceChanged
+            StagingResult.SourceChanged -> {
+                transactions.markLocalSourceModified(media.volumeName, media.mediaStoreId)
+                StageOutcome.SourceChanged
+            }
             is StagingResult.LowStorage -> StageOutcome.LowStorage
             is StagingResult.Failed -> StageOutcome.Failed(result.reason)
         }

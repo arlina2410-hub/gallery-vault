@@ -2,6 +2,7 @@ package com.example.gallerypoc.core.backup.upload
 
 import androidx.room.Room
 import com.example.gallerypoc.core.backup.fault.FaultInjector
+import com.example.gallerypoc.core.backup.provider.ProviderAuthState
 import com.example.gallerypoc.core.backup.provider.ProviderEvent
 import com.example.gallerypoc.core.database.BackupTransactions
 import com.example.gallerypoc.core.database.GalleryDatabase
@@ -56,7 +57,7 @@ class UploadEngineTest {
     private var provider: FakeBackupProvider? = null
 
     @Before
-    fun setUp() = runBlocking {
+    fun setUp() = runBlocking<Unit> {
         clock = FakeClock(1_000)
         database = Room.inMemoryDatabaseBuilder(
             RuntimeEnvironment.getApplication(),
@@ -193,6 +194,26 @@ class UploadEngineTest {
         assertEquals(BackupState.BACKED_UP, records().findById(id)?.state)
         assertEquals(1, provider().uploadCount)
         assertEquals(1, attempts().listForRecord(id).size)
+    }
+
+    @Test
+    fun `auth loss marks queued records AUTH_REQUIRED and re-auth resumes them`() = runBlocking {
+        val behavior = FakeProviderBehavior().apply { uploadDelayMs = 200 }
+        val first = newRecord(SHA_A)
+        val second = newRecord(SHA_B)
+        startEngine(behavior, maxConcurrency = 1)
+        awaitState(first, BackupState.UPLOADING)
+
+        provider().setAuthState(ProviderAuthState.SignedOut)
+        awaitState(first, BackupState.AUTH_REQUIRED)
+        awaitState(second, BackupState.AUTH_REQUIRED)
+
+        // Wait for the in-flight fake upload to finish before re-queuing.
+        delay(250)
+        transactions.requeueAuthRequired(TARGET_ID)
+        provider().setAuthState(ProviderAuthState.Ready)
+        awaitState(first, BackupState.BACKED_UP)
+        awaitState(second, BackupState.BACKED_UP)
     }
 
     private suspend fun newRecord(sha256: String = SHA_A): Long {

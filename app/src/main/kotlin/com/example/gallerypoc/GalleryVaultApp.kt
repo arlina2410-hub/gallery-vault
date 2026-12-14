@@ -101,6 +101,7 @@ class GalleryVaultApp : Application() {
             provider = backupProvider,
             sink = AppPrivateRestoreSink(File(filesDir, RESTORED_DIR)),
             stagingDir = File(cacheDir, RESTORE_STAGING_DIR),
+            injector = faultInjector,
         )
         // PRD §8.6: reconciliation runs once the session is ready, before the queue may retry.
         appScope.launch {

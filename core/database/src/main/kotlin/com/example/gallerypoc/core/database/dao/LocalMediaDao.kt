@@ -28,6 +28,12 @@ interface LocalMediaDao {
     )
     suspend fun updateSourceStatus(volumeName: String, mediaStoreId: Long, status: SourceStatus): Int
 
+    @Query(
+        "UPDATE local_media SET source_status = 'MODIFIED', hash_status = 'PENDING' " +
+            "WHERE volume_name = :volumeName AND media_store_id = :mediaStoreId",
+    )
+    suspend fun markModifiedForRehash(volumeName: String, mediaStoreId: Long): Int
+
     /** Partial-access mode: invisible items never become MISSING and never touch backup records (G3). */
     @Query(
         "UPDATE local_media SET source_status = 'NOT_VISIBLE' " +

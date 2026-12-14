@@ -252,6 +252,28 @@ class StartupRecoveryTest {
         assertEquals(startedAt - 5 * 60_000, source.lastSinceMs)
     }
 
+    @Test
+    fun killDuringStagingReturnsRecordToQueuedAndSweepsOrphanFile() = runBlocking {
+        db.contentBlobDao().insertIgnore(
+            ContentBlobEntity(
+                sha256 = SHA,
+                sizeBytes = 4,
+                mimeType = "image/jpeg",
+                firstSeenAtMs = 1,
+            ),
+        )
+        val recordId = checkNotNull(transactions.enqueueBackup(SHA, TARGET_ID))
+        assertTrue(transactions.beginStaging(recordId))
+        val orphan = File(stagingDir, "stage-before-begin-upload.bin").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+
+        val report = recovery().run()
+
+        assertEquals(0, report.inFlightAttempts)
+        assertEquals(1, report.orphansDeleted)
+        assertFalse(orphan.exists())
+        assertEquals(BackupState.QUEUED, db.backupRecordDao().findById(recordId)?.state)
+    }
+
     private fun recovery() = StartupRecovery(transactions, source, stagingDir)
 
     private suspend fun seedUpload(txId: String = "tx-1"): Seeded {

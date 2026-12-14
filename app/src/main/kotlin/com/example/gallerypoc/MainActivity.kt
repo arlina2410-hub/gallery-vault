@@ -284,7 +284,7 @@ private fun QueuePanel(app: GalleryVaultApp) {
 @Composable
 private fun FaultPanel(app: GalleryVaultApp) {
     val rules by app.faultInjector.activeRules.collectAsState()
-    var spec by remember { mutableStateOf("BEFORE_ACK_COMMIT:EMIT_ERROR:FLOOD_WAIT_5") }
+    var spec by remember { mutableStateOf("AFTER_BEGIN_UPLOAD_BEFORE_SEND:EMIT_ERROR:FLOOD_WAIT_5") }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),

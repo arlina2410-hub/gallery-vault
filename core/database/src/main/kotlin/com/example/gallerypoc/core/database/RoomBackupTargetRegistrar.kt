@@ -47,6 +47,7 @@ class RoomBackupTargetRegistrar(
                 )
             } else {
                 targets.activate(existing.targetId, destinationChatId, TargetStatus.ACTIVE)
+                transactions.requeueAuthRequired(existing.targetId)
             }
         }
     }

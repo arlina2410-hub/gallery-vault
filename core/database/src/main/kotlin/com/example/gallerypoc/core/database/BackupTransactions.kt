@@ -254,10 +254,30 @@ class BackupTransactions(
         changed
     }
 
+    /** Same-account re-authorization: bulk AUTH_REQUIRED -> QUEUED (PRD §7.1). */
+    suspend fun requeueAuthRequired(targetId: String): Int = database.withTransaction {
+        val now = clock.nowMs()
+        var changed = 0
+        for (record in records.listByTarget(targetId)) {
+            if (record.state != BackupState.AUTH_REQUIRED) continue
+            val next = transition(record.state, BackupState.QUEUED) ?: continue
+            records.updateState(record.recordId, next, now)
+            changed++
+        }
+        changed
+    }
+
+    /** Staged source changed during copy/hash: mark local row MODIFIED for rehash (PRD §8.2). */
+    suspend fun markLocalSourceModified(volumeName: String, mediaStoreId: Long): Boolean =
+        database.withTransaction {
+            localMedia.markModifiedForRehash(volumeName, mediaStoreId) > 0
+        }
+
     /**
      * PRD §8.6 step 1, database part: every IN_FLIGHT attempt forces its parent record to
-     * RECONCILIATION_REQUIRED before any retry. Attempts stay IN_FLIGHT until reconciliation
-     * decides their outcome; the returned list tells the engine which staging files to keep.
+     * RECONCILIATION_REQUIRED before any retry, and any record left in STAGING (killed before
+     * `beginUpload`) returns to QUEUED. Attempts stay IN_FLIGHT until reconciliation decides their
+     * outcome; the returned list tells the engine which staging files to keep.
      */
     suspend fun startupRecovery(): List<UploadAttemptEntity> = database.withTransaction {
         val inFlight = attempts.listInFlight()
@@ -265,6 +285,10 @@ class BackupTransactions(
         for (attempt in inFlight) {
             val record = records.findById(attempt.recordId) ?: continue
             val next = transition(record.state, BackupState.RECONCILIATION_REQUIRED) ?: continue
+            records.updateState(record.recordId, next, now)
+        }
+        for (record in records.listByState(BackupState.STAGING)) {
+            val next = transition(record.state, BackupState.QUEUED) ?: continue
             records.updateState(record.recordId, next, now)
         }
         inFlight

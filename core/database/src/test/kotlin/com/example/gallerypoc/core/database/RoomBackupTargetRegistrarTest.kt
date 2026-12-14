@@ -1,5 +1,6 @@
 package com.example.gallerypoc.core.database
 
+import com.example.gallerypoc.core.model.BackupState
 import com.example.gallerypoc.core.model.DestinationType
 import com.example.gallerypoc.core.model.FakeClock
 import com.example.gallerypoc.core.model.TargetStatus
@@ -77,5 +78,26 @@ class RoomBackupTargetRegistrarTest {
         assertEquals(TargetStatus.ACTIVE, reactivated.status)
         assertEquals("7", reactivated.destinationChatId)
         assertEquals(1, db.backupTargetDao().listActive("telegram").size)
+    }
+
+    @Test
+    fun reauthorizingSameAccountRequeuesAuthRequiredRecords() = runBlocking {
+        registrar.activateTarget("telegram", "user-1", DestinationType.SAVED_MESSAGES, "42")
+        val target = checkNotNull(
+            db.backupTargetDao().findByAccount("telegram", "user-1", DestinationType.SAVED_MESSAGES),
+        )
+        db.contentBlobDao().insertIgnore(testBlob(TEST_SHA_A))
+        db.contentBlobDao().insertIgnore(testBlob(TEST_SHA_B))
+        val authLostId = db.backupRecordDao().insert(
+            testRecord(targetId = target.targetId, blobSha256 = TEST_SHA_A, state = BackupState.AUTH_REQUIRED),
+        )
+        val backedUpId = db.backupRecordDao().insert(
+            testRecord(targetId = target.targetId, blobSha256 = TEST_SHA_B, state = BackupState.BACKED_UP),
+        )
+
+        registrar.activateTarget("telegram", "user-1", DestinationType.SAVED_MESSAGES, "42")
+
+        assertEquals(BackupState.QUEUED, db.backupRecordDao().findById(authLostId)?.state)
+        assertEquals(BackupState.BACKED_UP, db.backupRecordDao().findById(backedUpId)?.state)
     }
 }

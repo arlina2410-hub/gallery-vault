@@ -29,6 +29,9 @@ interface BackupRecordDao {
     @Query("SELECT * FROM backup_records WHERE target_id = :targetId")
     suspend fun listByTarget(targetId: String): List<BackupRecordEntity>
 
+    @Query("SELECT * FROM backup_records WHERE state = :state ORDER BY record_id")
+    suspend fun listByState(state: BackupState): List<BackupRecordEntity>
+
     @Query("SELECT * FROM backup_records ORDER BY updated_at_ms DESC")
     suspend fun listAll(): List<BackupRecordEntity>
 
