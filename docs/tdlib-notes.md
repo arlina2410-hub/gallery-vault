@@ -75,3 +75,13 @@ sending state. Record sanitized output only (state names, counts, no captions or
 (`UploadEngine` starts only after startup recovery). Not run here: no device/credentials and no
 TDLib outputs. The JVM equivalents of the recovery paths are covered by `StartupRecoveryTest`.
 
+## Phase 0 findings summary (pinned schema vs. live observation)
+
+| Topic | Pinned `docs/tdlib/td_api.tl` (`v1.8.71`) | Live observation status |
+|---|---|---|
+| **Pending-send behaviour (T0-8)** | `messageSendingStatePending` and `messageSendingStateFailed(error, can_retry, ..., retry_after:double)` exist in `td_api.tl`; `getChatHistory(only_local = true)` exposes local pending/failed messages. | **Pending live run** (H-1/H-2/H-5/H-6). Fake coverage complete in `TdGatewayReconciliationSourceTest` and `StartupRecoveryTest`. |
+| **`FLOOD_WAIT` error shape (T0-6)** | `error code:int32 message:string = Error`; `messageSendingStateFailed` also carries `retry_after:double`. `ErrorClassifier` parses `FLOOD_WAIT_<n>` and `retry after <n>` on `code == 429` or message text, defaulting to `60 s` with `0–10%` jitter capped at `30 s`. | **Pending live run** (`FaultInjector` + `UploadEngineTest` verified the 60 s window with `FakeBackupProvider`). |
+| **Thumbnail limits (`inputThumbnail`)** | `inputThumbnail` spec in `td_api.tl` requires JPEG (or WEBP for stickers), `< 200 KB`, width/height `<= 320` (use `0` if unknown). `ThumbnailGenerator` enforces `<= 320 px` and `<= 200,000 B` (quality `90→10`, then `0.75x` shrink). | **Pending live server acceptance** (H-1/H-2/H-5/H-6). `JpegSizeFitterTest` passes on JVM; `ThumbnailGeneratorInstrumentedTest` is compiled but not run on device (H-5). |
+| **Upload size limits (G24)** | `SizeLimits` pre-checks `2,097,152,000 B` (2000 MiB free) and `4,194,304,000 B` (4000 MiB Premium via `user.is_premium`); `TelegramBackupStorageProvider.upload` rejects above limit with `400 FILE_TOO_BIG` before calling `send`, while server size errors remain authoritative. | **Pending live confirmation** against test/prod DC (H-1/H-2/H-5/H-6). |
+| **16 KB alignment (T0-1)** | `third_party/tdlib.pin` pins NDK `28.2.13676358` (r28c) and `ABIS="arm64-v8a armeabi-v7a x86_64"`. | **Pending build** — Windows host cannot build TDLib; GitHub Actions run `49268165439` failed in `Validate cache or build TDLib` (raw log requires repo admin access). |
+
