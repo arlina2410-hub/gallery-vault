@@ -78,6 +78,22 @@ class BackupTransactionsTest {
     }
 
     @Test
+    fun enqueueBackupCreatesBlobAndQueuedRecordAtomically() = runBlocking {
+        val blob = testBlob(TEST_SHA_B)
+
+        val recordId = transactions.enqueueBackup(blob, TEST_TARGET_ID)
+
+        checkNotNull(recordId)
+        assertEquals(blob, db.contentBlobDao().find(TEST_SHA_B))
+        assertEquals(
+            BackupState.QUEUED,
+            db.backupRecordDao().findById(recordId)?.state,
+        )
+        assertNull(transactions.enqueueBackup(blob, TEST_TARGET_ID))
+        assertEquals(1, db.backupRecordDao().listByTarget(TEST_TARGET_ID).size)
+    }
+
+    @Test
     fun beginUploadCommitsAttemptAndStateBeforeReturning() = runBlocking {
         val recordId = queuedRecord()
         assertTrue(transactions.beginStaging(recordId))

@@ -3,6 +3,7 @@ package com.example.gallerypoc.debug
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.example.gallerypoc.GalleryVaultApp
 import com.example.gallerypoc.core.backup.fault.FaultAction
 import com.example.gallerypoc.core.backup.fault.FaultInjector
 import com.example.gallerypoc.core.backup.fault.FaultPoint
@@ -15,20 +16,23 @@ import kotlinx.coroutines.flow.StateFlow
  * `adb shell am broadcast -a com.example.gallerypoc.DEBUG_FAULT --es fault POINT:ACTION[:arg]`
  */
 object DebugFaultEntryPoint {
-    val injector: FaultInjector = FaultInjector()
+    /** The injector the upload/restore engines actually use; one instance per process. */
+    fun injector(context: Context): FaultInjector =
+        (context.applicationContext as GalleryVaultApp).faultInjector
 
-    val rules: StateFlow<Map<FaultPoint, FaultAction>> get() = injector.activeRules
+    fun rules(context: Context): StateFlow<Map<FaultPoint, FaultAction>> =
+        injector(context).activeRules
 
-    fun apply(spec: String): Boolean = injector.install(spec)
+    fun apply(context: Context, spec: String): Boolean = injector(context).install(spec)
 
-    fun clear() = injector.clear()
+    fun clear(context: Context) = injector(context).clear()
 }
 
 /** Debug-only receiver so `adb` can configure [DebugFaultEntryPoint]. Never present in release. */
 class DebugFaultReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val spec = intent.getStringExtra(EXTRA_FAULT) ?: return
-        DebugFaultEntryPoint.apply(spec)
+        DebugFaultEntryPoint.apply(context, spec)
     }
 
     companion object {

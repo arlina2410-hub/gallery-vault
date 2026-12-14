@@ -100,5 +100,32 @@ class FaultInjectingTdGatewayTest {
         override suspend fun logOut() = Unit
 
         override suspend fun send(request: TdSendRequest) = TdSendHandle(request.clientTxId, 1)
+
+        override suspend fun searchChatMessages(
+            chatId: Long,
+            query: String,
+            fromMessageId: Long,
+            limit: Int,
+        ) = TdMessagePage(emptyList(), 0)
+
+        override suspend fun getChatHistory(
+            chatId: Long,
+            fromMessageId: Long,
+            limit: Int,
+            onlyLocal: Boolean,
+        ) = TdMessagePage(emptyList(), 0)
+
+        override suspend fun getMessages(chatId: Long, messageIds: List<Long>) =
+            messageIds.map { null }
+
+        override suspend fun deleteMessages(chatId: Long, messageIds: List<Long>) = Unit
+
+        override suspend fun downloadMessageOriginal(
+            messageId: Long,
+            dest: java.io.File,
+            onProgress: (bytesDownloaded: Long) -> Unit,
+        ) = Unit
+
+        override suspend fun downloadMessageThumbnail(messageId: Long, dest: java.io.File) = Unit
     }
 }

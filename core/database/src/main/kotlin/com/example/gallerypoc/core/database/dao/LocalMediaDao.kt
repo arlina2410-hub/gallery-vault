@@ -15,6 +15,10 @@ interface LocalMediaDao {
     @Query("SELECT * FROM local_media WHERE volume_name = :volumeName AND media_store_id = :mediaStoreId")
     suspend fun find(volumeName: String, mediaStoreId: Long): LocalMediaEntity?
 
+    /** Upload-staging resolver: any present local item carrying this blob. */
+    @Query("SELECT * FROM local_media WHERE blob_sha256 = :blobSha256 AND source_status = 'PRESENT' LIMIT 1")
+    suspend fun findFirstByBlob(blobSha256: String): LocalMediaEntity?
+
     @Query("SELECT * FROM local_media ORDER BY sort_time_ms DESC")
     fun observeAll(): Flow<List<LocalMediaEntity>>
 

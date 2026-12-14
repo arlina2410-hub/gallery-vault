@@ -12,4 +12,7 @@ interface SyncCheckpointDao {
 
     @Query("SELECT value FROM sync_checkpoints WHERE `key` = :key")
     suspend fun value(key: String): String?
+
+    @Query("DELETE FROM sync_checkpoints WHERE `key` = :key")
+    suspend fun delete(key: String)
 }

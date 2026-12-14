@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.gradle.api.artifacts.ProjectDependency
 
 plugins {
     alias(libs.plugins.android.application)
@@ -35,6 +36,26 @@ android {
         // Empty defaults keep PR/debug builds working without credentials. Never log these.
         buildConfigField("int", "TG_API_ID", (localOrEnv("TG_API_ID").toIntOrNull() ?: 0).toString())
         buildConfigField("String", "TG_API_HASH", quoted(localOrEnv("TG_API_HASH")))
+    }
+
+    signingConfigs {
+        val keystorePath = System.getenv("RELEASE_KEYSTORE_FILE")
+        if (!keystorePath.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            if (!System.getenv("RELEASE_KEYSTORE_FILE").isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
 
     buildFeatures {
@@ -74,6 +95,46 @@ configurations.configureEach {
             useVersion(libs.versions.kotlin.get())
         }
     }
+}
+
+val releaseGatesFile = rootProject.file("release-gates.properties")
+
+val verifyReleaseGates = tasks.register("verifyReleaseGates") {
+    group = "verification"
+    description = "Fails release builds that ship :provider:telegram without Telegram's written approval."
+    inputs.file(releaseGatesFile)
+    doLast {
+        // shortcut: checks the direct project dependency; revisit if Telegram becomes transitive.
+        val telegramOnReleaseClasspath = configurations
+            .getByName("releaseRuntimeClasspath")
+            .allDependencies
+            .any { dependency ->
+                dependency is ProjectDependency && dependency.path == ":provider:telegram"
+            }
+        if (!telegramOnReleaseClasspath) return@doLast
+
+        val approved = releaseGatesFile.isFile &&
+            Properties().apply {
+                releaseGatesFile.inputStream().use { load(it) }
+            }.getProperty("telegram_tos_written_approval") == "true"
+        if (!approved) {
+            throw GradleException(
+                "Release gate failed: :provider:telegram is on the release runtime classpath, but " +
+                    "telegram_tos_written_approval is not exactly \"true\" in release-gates.properties.\n" +
+                    "Telegram's written approval (API ToS 1.3 and 3.3) must be recorded in RELEASE_GATES.md " +
+                    "before this flag is flipped. No answer means not approved.\n" +
+                    "See RELEASE_GATES.md and docs/telegram-tos-inquiry.md.",
+            )
+        }
+    }
+}
+
+tasks.matching {
+    val name = it.name
+    name.contains("Release") &&
+        (name.startsWith("assemble") || name.startsWith("bundle") || name.startsWith("publish"))
+}.configureEach {
+    dependsOn(verifyReleaseGates)
 }
 
 dependencies {

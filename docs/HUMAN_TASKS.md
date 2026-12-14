@@ -2,16 +2,54 @@
 
 Items marked **[HUMAN]** cannot be faked or automated by the build agent. The agent
 continues with everything unblocked and links each item to the step that needs it.
+Record evidence (links, dates, sanitized output) where indicated; never commit secrets,
+phone numbers, OTPs, session data or private media.
 
 | ID | Task | Needed by | Status |
 |---|---|---|---|
-| **H-1** | Create a Telegram application at <https://my.telegram.org> with the owner's own `api_id` / `api_hash` (ToS 2.1) and put them in `local.properties` only. Never commit them. | `/p0-05` (auth) onward | **Open** |
-| **H-2** | Create and keep a Telegram **test-DC** account (`use_test_dc = true`, debug only). PRD §12 / G26. Never store anything private there. If the test DC rejects the project `api_id`, record it in `docs/tdlib-notes.md` and report back. | `/p0-05` (auth), live scenarios | **Open** |
-| **H-3** | Send the written ToS inquiry to Telegram (clauses 1.3 and 3.3), drafted in `docs/telegram-tos-inquiry.md`, and record the answer in `RELEASE_GATES.md` with proof. No answer = not approved. | Public release with `:provider:telegram` | **Open** — draft not written yet (`/p0-10`) |
-| **H-4** | Name and trademark clearance for the final product name and package id (D-12, D-03): WIPO/trademark, Play Store, GitHub, domain. The name must not contain "Telegram"; avoid "Vault". | Phase 4 / first Play upload | **Open** |
-| **H-5** | Provide an emulator or physical device (prefer arm64, API 34+) for install checks, process-kill loops and live kill tests (T0-4, T0-5). | `/p0-08` onward | **Open** — none currently attached |
-| **H-6** | TDLib native builds on this Windows host must run in **WSL2 Ubuntu** or with the official TDLib Dockerfile: the Windows side has no `cmake`, `php`, `perl`, `gperf`, NDK r28+, or cmdline-tools. Install the NDK and toolchain there. | `/p0-01` (TDLib build) | **Open** |
-| **H-7** | Run the live T0-2 auth check on the test DC using the steps below and record the result in `docs/tdlib-notes.md`. Requires H-1 credentials, H-2 test account, H-5 device. | `/p0-05` (auth) | **Open** — pending credentials/device |
+| **H-1** | Create a Telegram application at <https://my.telegram.org> with the owner's own account and `api_id` / `api_hash` (ToS 2.1). Put them in `local.properties` only for local builds; add `TG_API_ID` / `TG_API_HASH` to GitHub Actions Secrets for protected release builds. Never commit them. | `/p0-05` (auth) onward | **Open** |
+| **H-2** | Create and keep a Telegram **test-DC** account (`use_test_dc = true`, debug only; PRD §12 / G26). Never store anything private there. If the test DC rejects the project `api_id`, record it in `docs/tdlib-notes.md` and report back. | `/p0-05` (auth), live scenarios | **Open** |
+| **H-3** | Send the written ToS inquiry in `docs/telegram-tos-inquiry.md` to Telegram Support (clauses 1.3 and 3.3), then record the send date, recipient/channel and the answer in `RELEASE_GATES.md` with a durable proof link. **No answer = not approved.** Do not flip `telegram_tos_written_approval`. | Public release with `:provider:telegram` | **Open — letter drafted, not sent** |
+| **H-4** | Name and trademark clearance for the final product name and package id (D-12, D-03). Follow the checklist below. The name must not contain "Telegram" and should avoid "Vault"; do not use Apple assets. | Phase 4 / first Play upload | **Open** |
+| **H-5** | Provide an emulator or physical device (prefer arm64, API 34+) for install checks, process-kill loops and live kill tests (T0-2 to T0-8). | `/p0-08` onward | **Open — none currently attached** |
+| **H-6** | Build TDLib on a Linux host: use **WSL2 Ubuntu** or the official TDLib Dockerfile. The Windows side has no `cmake`, `php`, `perl`, `gperf`, NDK r28+ or cmdline-tools. Install the NDK and toolchain there. | T0-1, live scenarios | **Open** |
+| **H-7** | Run the live T0-2 auth check on the test DC using the checklist below and record the result in `docs/tdlib-notes.md`. Requires H-1, H-2 and H-5. | `/p0-05` (auth) | **Open - pending credentials/device** |
+| **H-8** | Run the remaining live Phase 0 scenarios (T0-3, T0-4, T0-5, T0-7b, T0-8) using the checklists below and record sanitized evidence. Requires H-1, H-2, H-5 and a debug build containing TDLib. | Phase 0 exit report | **Open** |
+| **H-9** | Create the release signing keystore outside the repository, then add `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`, `TG_API_ID` and `TG_API_HASH` to GitHub Actions Secrets. Configure a protected `release` environment with required reviewers and protect `v*` tags. Never commit signing material. | `.github/workflows/release-apk.yml` | **Open** |
+| **H-10** | Run live **T0-7(a)** and **T0-7(b)** with `tools/verify-index-restore.sh`; record sanitized counts and the digest match. Blocked here: no `TG_API_ID`/`TG_API_HASH`, no attached device, and no real TDLib build (H-6). | `/p0-09` done criteria | **Open - blocked on H-1/H-2/H-5/H-6** |
+
+## H-3 — sending the ToS inquiry
+
+1. Fill the placeholders in `docs/telegram-tos-inquiry.md` (date, name, reply address).
+2. Send it through the official Telegram Support form at <https://telegram.org/support>
+   (closest category, subject as written). If the owner has a known written API contact,
+   use it and record that address. Do **not** send from the test-DC account.
+3. Keep the exact text, send date and confirmation/ticket ID. Put the date in `G-1` of
+   `RELEASE_GATES.md`.
+4. When a reply arrives, store a durable copy, fill `G-2`, quote the answers to 1.3 and
+   3.3 in `G-3` / `G-4`, and then decide whether the release gate may be flipped.
+5. If there is no reply, leave the flag `false`. No answer is treated as **not approved**.
+
+## H-4 — name and trademark clearance (D-12, D-03)
+
+1. Shortlist 3 candidate names that do not contain "Telegram", avoid "Vault", and do not
+   use Apple fonts, icons or other Apple assets.
+2. **WIPO** Global Brand Database (<https://branddb.wipo.int>) — search each candidate in
+   classes 9 (software) and 42 (technology services); record the result.
+3. **India TM** — run the IP India public trademark search (Trade Marks → Public Search)
+   for each candidate in classes 9 and 42; record the result. Consult Indian counsel
+   before filing or launching if anything similar appears.
+4. **Google Play** — search the store for identical/similar names, check that the package
+   id is unique, and confirm the final package id **before** the first Play upload (it
+   cannot change afterwards).
+5. **GitHub** — search organisations, users and repositories; reserve the chosen
+   organisation/repository name.
+6. **Domains** — check and register the matching `.com` plus the primary regional domain
+   (for example `.in`); optionally reserve `.app`. Do not publish the app before the
+   domain decision.
+7. Record the shortlist, search results and final name/package id in
+   `docs/DECISIONS_LOG.md` and in the "Other release gates" table in `RELEASE_GATES.md`.
+   Have counsel review before the first store upload.
 
 ## Live T0-2 run (auth on the test DC)
 
@@ -40,3 +78,83 @@ account), H-5 (device or emulator).
 9. Keystore check (device required): `./gradlew :provider:telegram:connectedDebugAndroidTest`.
    Expected: `TdDatabaseKeyStoreTest` passes; the wrapped key in SharedPreferences is not
    the raw 32-byte key and reloads to the same bytes.
+
+## Live T0-3 run (upload one photo and one video)
+
+Prerequisites: T0-2 reachable, H-1/H-2/H-5, TDLib outputs built (H-6).
+
+1. Sign in on the **test DC** and confirm an active Saved Messages target.
+2. Pick one JPEG and one short video with the system Photo Picker.
+3. Expected: both records move `QUEUED → STAGING → UPLOADING → BACKED_UP`.
+4. In the test account's Saved Messages, expected: each original is stored as a
+   **document** (not a compressed photo/video), with a JPEG thumbnail and a `#gv_v1`
+   caption containing `tx`, `sha256`, `sz`, `ts`, `w`, `h`, `dur`, `type`, `album`,
+   `name` (album/name may be dropped when the caption would exceed 1024 characters).
+5. Expected: no GPS, phone number, device serial or session data in the caption. Record
+   sanitized proof (message state, caption keys, not the full filename) in
+   `docs/tdlib-notes.md`.
+
+## Live T0-4 run (kill after send; 10 iterations)
+
+1. Enqueue a small test photo so it reaches `UPLOADING`.
+2. Inject `AFTER_TD_SEND_BEFORE_DB_COMMIT:KILL_PROCESS` through the debug fault receiver
+   or the debug panel; the process must die before the DB commit. `tools/kill-loop.sh`
+   automates the 10 iterations (it asks you to enqueue one item per iteration).
+3. Restart and let startup recovery finish.
+4. Expected: the record ends `BACKED_UP`, and the destination contains **exactly one**
+   remote document for that SHA-256. No staged duplicate remains.
+5. Repeat 10 times. Expected: 0 duplicate messages, 0 lost uploads. Record the count and
+   sanitized evidence.
+
+## Live T0-5 run (other kill points)
+
+Repeat the enqueue/restart cycle for each fault point in PRD §12:
+`AFTER_STAGING_BEFORE_BEGIN_UPLOAD`, `AFTER_BEGIN_UPLOAD_BEFORE_SEND`,
+`BEFORE_ACK_COMMIT`, `DURING_DOWNLOAD`, `DURING_RESTORE_INSERT`. `tools/kill-loop.sh
+--all-faults` cycles them and checks the state dump after each relaunch.
+
+Expected for each: the record reaches a correct state, no duplicate remote message is
+created, and no orphan staging file remains after recovery. Record each point and its
+result in `docs/tdlib-notes.md`.
+
+## Live T0-7(a)/(b) run (index rebuild and verified restore)
+
+Prerequisites: H-1, H-2, H-5, H-6 and a debug build with TDLib. The harness enqueues through
+`UploadEngine` (`/p0-07`), so step 1 below needs no manual upload.
+
+**T0-7(a) — wipe Room only**
+
+1. Sign in on the test DC and back up at least one item; confirm `BACKED_UP`.
+2. Tap **Wipe Room only**. Expected: the queue is empty, the sign-in stays `Ready`.
+3. Tap **Rebuild index**. Expected: `Index: N page(s), M item(s), K skipped`, and the
+   records come back as `BACKED_UP` from their captions.
+4. Tap **Load cloud thumbnails**. Expected: thumbnails render and no original is
+   downloaded (watch TDLib traffic or the app-private `thumb-*.jpg` cache only).
+5. Tap **Audit existence**. Expected: `0 marked REMOTE_MISSING`.
+6. Tap **Download + verify**. Expected: `Restore state: COMPLETED`, a file appears under
+   `files/restored/`, and its SHA-256 equals the original.
+7. Run `tools/verify-index-restore.sh --expected-sha <original sha256>` and record the
+   output in the T0-7 row of the Phase 0 report.
+
+**T0-7(b) — full app-data wipe + re-login (HUMAN-assisted)**
+
+1. While `Ready`, tap **Wipe everything** (two taps: the app then exits), or run
+   `adb shell pm clear com.example.gallerypoc`. This deletes Room, the TDLib database,
+   app-private restored files and the wrapped DB key. The server-side messages remain.
+2. Relaunch and sign in again to the **same** test account (phone + OTP + 2FA). Expected:
+   a new TDLib database and a newly wrapped key; no old local state is reused.
+3. Repeat T0-7(a) steps 3–6. Expected: rebuild finds the old captions, thumbnails load,
+   and the restored SHA-256 matches the original.
+4. Expected: the rebuilt record is not queued for upload again (the remote index already
+   contains its SHA-256).
+5. Record sanitized evidence (counts, state names, digest match) in
+   `docs/tdlib-notes.md` and the Phase 0 report. Never record phone numbers, OTPs,
+   captions, file names or session data.
+
+## Live T0-8 run (TDLib pending-send behaviour)
+
+1. Kill the process at `AFTER_TD_SEND_BEFORE_DB_COMMIT`.
+2. Before the next send, inspect whether the pinned TDLib resumes, retains or drops the
+   unsent message after restart; record the observed behaviour in `docs/tdlib-notes.md`.
+3. Expected: the reconciler either adopts the resumed send and waits for its ack, or
+   removes the pending message before re-queuing. No duplicate message is produced.

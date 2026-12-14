@@ -12,7 +12,7 @@ import java.io.File
  * `client_tx_id`, and local and remote deletion stay independent. Implementations must not
  * expose provider SDK types here.
  */
-interface BackupStorageProvider {
+interface BackupStorageProvider : ReconciliationSource {
     val capabilities: ProviderCapabilities
 
     val authState: StateFlow<ProviderAuthState>
@@ -24,12 +24,6 @@ interface BackupStorageProvider {
 
     /** Hands the staged object off. Throws [ProviderException] when the hand-off itself fails. */
     suspend fun upload(req: UploadRequest): UploadHandle
-
-    /**
-     * Looks for a durable remote message carrying [txId] at or after [sinceMs].
-     * A search-only `NotFound` is not trustworthy until the bounded history window also misses.
-     */
-    suspend fun findByTx(txId: String, sinceMs: Long): RemoteLookup
 
     /**
      * Pages through the destination index. Each page is delivered to [onPage]; the caller applies
@@ -46,6 +40,9 @@ interface BackupStorageProvider {
 
     suspend fun downloadThumbnail(ref: RemoteRef, dest: File)
 
-    /** Best effort. Ambiguous cancellation is reconciled on restart, never assumed successful. */
-    suspend fun cancel(txId: String)
+    /**
+     * PRD §7.1 pause-now. Reports whether TDLib confirmed cancellation or completion; ambiguous
+     * results are reconciled on restart, never assumed successful.
+     */
+    suspend fun cancel(txId: String): CancellationResult
 }

@@ -4,10 +4,12 @@ import com.example.gallerypoc.core.backup.codec.CaptionV1
 import com.example.gallerypoc.core.backup.codec.CaptionV1Codec
 import com.example.gallerypoc.core.backup.provider.BackupStorageProvider
 import com.example.gallerypoc.core.backup.provider.BackupTarget
+import com.example.gallerypoc.core.backup.provider.CancellationResult
 import com.example.gallerypoc.core.backup.provider.DestinationResult
 import com.example.gallerypoc.core.backup.provider.ProviderAuthState
 import com.example.gallerypoc.core.backup.provider.ProviderCapabilities
 import com.example.gallerypoc.core.backup.provider.ProviderEvent
+import com.example.gallerypoc.core.backup.provider.PendingSend
 import com.example.gallerypoc.core.backup.provider.ProviderException
 import com.example.gallerypoc.core.backup.provider.RemoteEntry
 import com.example.gallerypoc.core.backup.provider.RemoteLookup
@@ -45,6 +47,9 @@ class FakeProviderBehavior {
     /** P0-08 switch: does TDLib resume pending sends after a restart? */
     var resumePendingSendsAfterRestart: Boolean = true
 
+    /** Pause-now ambiguity: keep the pending send and let startup recovery decide. */
+    var cancelAmbiguous: Boolean = false
+
     var maxFileBytes: Long = SizeLimits.FREE_MAX_BYTES
 }
 
@@ -80,10 +85,16 @@ class FakeBackupProvider(
     private val messagesById = LinkedHashMap<Long, StoredMessage>()
     private val messageIdByTx = HashMap<String, Long>()
     private val pendingByTx = LinkedHashMap<String, StoredMessage>()
+    private val failedByTx = LinkedHashMap<String, StoredMessage>()
     private var nextMessageId = 1_000L
 
     private val auth = MutableStateFlow<ProviderAuthState>(ProviderAuthState.Ready)
     private val eventFlow = MutableSharedFlow<ProviderEvent>(extraBufferCapacity = 256)
+
+    /** Upload calls observed by this fake, including retried attempts. */
+    @Volatile
+    var uploadCount: Int = 0
+        private set
 
     override val capabilities: ProviderCapabilities = ProviderCapabilities(
         maxFileBytes = behavior.maxFileBytes,
@@ -108,6 +119,7 @@ class FakeBackupProvider(
     }
 
     override suspend fun upload(req: UploadRequest): UploadHandle {
+        uploadCount += 1
         if (behavior.uploadDelayMs > 0) delay(behavior.uploadDelayMs)
 
         val failure = synchronized(lock) {
@@ -161,13 +173,19 @@ class FakeBackupProvider(
     }
 
     override suspend fun findByTx(txId: String, sinceMs: Long): RemoteLookup = synchronized(lock) {
+        // The fake has no server date; the tx identity is exact and `sinceMs` only bounds paging.
         val messageId = messageIdByTx[txId] ?: return@synchronized RemoteLookup.NotFound
         val message = messagesById[messageId] ?: return@synchronized RemoteLookup.NotFound
-        if (message.caption.timestampMs < sinceMs) {
-            RemoteLookup.NotFound
-        } else {
-            RemoteLookup.Found(RemoteEntry(message.ref, message.caption))
-        }
+        RemoteLookup.Found(RemoteEntry(message.ref, message.caption))
+    }
+
+    override suspend fun pendingSends(): List<PendingSend> = synchronized(lock) {
+        pendingByTx.map { (txId, message) -> PendingSend(txId, message.ref.messageId, failed = false) } +
+            failedByTx.map { (txId, message) -> PendingSend(txId, message.ref.messageId, failed = true) }
+    }
+
+    override suspend fun deletePendingSend(txId: String): Boolean = synchronized(lock) {
+        (pendingByTx.remove(txId) != null) or (failedByTx.remove(txId) != null)
     }
 
     override suspend fun scanIndex(
@@ -217,8 +235,10 @@ class FakeBackupProvider(
         dest.writeBytes(thumbnail)
     }
 
-    override suspend fun cancel(txId: String) {
+    override suspend fun cancel(txId: String): CancellationResult {
+        if (behavior.cancelAmbiguous) return CancellationResult.Ambiguous
         synchronized(lock) { pendingByTx.remove(txId) }
+        return CancellationResult.Confirmed
     }
 
     /** Simulates a process restart. Resumed sends are promoted and acknowledged (PRD §8.6). */
@@ -227,13 +247,26 @@ class FakeBackupProvider(
             val survivors = if (behavior.resumePendingSendsAfterRestart) pendingByTx.values.toList() else emptyList()
             survivors.forEach(::store)
             pendingByTx.clear()
+            failedByTx.clear()
             survivors
         }
         resumed.forEach { eventFlow.emit(ProviderEvent.Acked(it.txId, it.ref)) }
     }
 
+    /** Simulates TDLib retaining an unsent message in the failed state (PRD §8.6 step 2). */
+    fun markPendingFailed(txId: String) {
+        synchronized(lock) {
+            pendingByTx.remove(txId)?.let { failedByTx[txId] = it }
+        }
+    }
+
     fun setAuthState(state: ProviderAuthState) {
         auth.value = state
+    }
+
+    /** Test hook for duplicate/late provider events. */
+    suspend fun emitEvent(event: ProviderEvent) {
+        eventFlow.emit(event)
     }
 
     private fun store(message: StoredMessage) {

@@ -29,6 +29,18 @@ interface BackupRecordDao {
     @Query("SELECT * FROM backup_records WHERE target_id = :targetId")
     suspend fun listByTarget(targetId: String): List<BackupRecordEntity>
 
+    @Query("SELECT * FROM backup_records ORDER BY updated_at_ms DESC")
+    suspend fun listAll(): List<BackupRecordEntity>
+
+    /** Records the engine may start now; due retries are included once their time has come. */
+    @Query(
+        "SELECT * FROM backup_records WHERE state = 'QUEUED' " +
+            "OR (state IN ('RATE_LIMITED', 'FAILED_RETRYABLE') " +
+            "AND next_retry_at_ms IS NOT NULL AND next_retry_at_ms <= :now) " +
+            "ORDER BY record_id",
+    )
+    suspend fun listDue(now: Long): List<BackupRecordEntity>
+
     /** Harness queue: every record with its live state, newest first. */
     @Query("SELECT * FROM backup_records ORDER BY updated_at_ms DESC")
     fun observeQueue(): Flow<List<BackupRecordEntity>>
@@ -44,6 +56,18 @@ interface BackupRecordDao {
             "WHERE record_id = :recordId",
     )
     suspend fun beginUpload(recordId: Long, state: BackupState, clientTxId: String, now: Long)
+
+    @Query(
+        "UPDATE backup_records SET state = :state, client_tx_id = NULL, updated_at_ms = :now " +
+            "WHERE record_id = :recordId",
+    )
+    suspend fun requeue(recordId: Long, state: BackupState, now: Long)
+
+    @Query(
+        "UPDATE backup_records SET state = :state, next_retry_at_ms = NULL, updated_at_ms = :now " +
+            "WHERE record_id = :recordId",
+    )
+    suspend fun clearRetry(recordId: Long, state: BackupState, now: Long)
 
     @Query(
         "UPDATE backup_records SET state = :state, pause_reason = :pauseReason, retry_count = :retryCount, " +

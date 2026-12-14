@@ -58,6 +58,8 @@ data class UploadRequest(
     val displayName: String,
     val caption: String,
     val thumbnail: File? = null,
+    val thumbnailWidth: Int = 0,
+    val thumbnailHeight: Int = 0,
 )
 
 /** Returned once the provider has taken durable ownership of the send. */
@@ -90,6 +92,29 @@ data class RemoteEntry(
     val remoteRef: RemoteRef,
     val caption: CaptionV1,
 )
+
+/**
+ * A send TDLib still owns but has not acknowledged (PRD §8.6 step 2). `failed` messages are never
+ * resumed by TDLib and must be deleted before the item can be re-queued; pending ones may still
+ * complete and must not be duplicated.
+ */
+data class PendingSend(
+    val txId: String,
+    val pendingId: Long?,
+    val failed: Boolean,
+)
+
+/**
+ * Outcome of `cancel` (PRD §7.1 pause-now). Only [Confirmed] or [Completed] allow the engine to
+ * mark the attempt `CANCELLED` and delete staged bytes; [Ambiguous] forces reconciliation.
+ */
+sealed interface CancellationResult {
+    data object Confirmed : CancellationResult
+
+    data class Completed(val remoteRef: RemoteRef? = null) : CancellationResult
+
+    data object Ambiguous : CancellationResult
+}
 
 /** Reconciliation answer for `findByTx` (PRD §8.5, §8.6). `Unknown` must be retried, not trusted. */
 sealed interface RemoteLookup {

@@ -10,6 +10,14 @@
                 <action android:name="com.example.gallerypoc.DEBUG_FAULT" />
             </intent-filter>
         </receiver>
+        <!-- Debug-only: writes files/debug/state-dump.json for tools/kill-loop.sh. -->
+        <receiver
+            android:name=".debug.DebugDumpReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.example.gallerypoc.DEBUG_DUMP_STATE" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

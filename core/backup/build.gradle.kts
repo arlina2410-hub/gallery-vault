@@ -18,6 +18,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 kotlin {
@@ -56,10 +62,13 @@ tasks.matching { it.name == "check" || it.name == "testDebugUnitTest" }.configur
 dependencies {
     api(project(":core:model"))
     implementation(project(":core:database"))
+    implementation(project(":core:media"))
     implementation(libs.kotlinx.coroutines.core)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
+    testImplementation(libs.robolectric)
+    testImplementation(project(":provider:fake"))
 
     testFixturesImplementation(libs.junit)
     testFixturesImplementation(libs.kotlinx.coroutines.core)

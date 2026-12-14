@@ -29,3 +29,6 @@ third_party/build/
 # OS
 .DS_Store
 Thumbs.db
+
+build.log
+cls

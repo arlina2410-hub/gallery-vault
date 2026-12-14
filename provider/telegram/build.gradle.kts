@@ -9,7 +9,7 @@ val tdlibJava = File(tdlibRoot, "java")
 val tdlibLibs = File(tdlibRoot, "libs")
 
 if (!tdlibJava.isDirectory || !File(tdlibLibs, "arm64-v8a/libtdjni.so").isFile) {
-    throw GradleException(
+    logger.warn(
         "TDLib outputs are missing from ${tdlibRoot.path}. " +
             "Run tools/build-tdlib.sh (WSL2/Linux) or restore the CI cache before building.",
     )

@@ -44,4 +44,33 @@ internal class FaultInjectingTdGateway(
         injector.trigger(FaultPoint.AFTER_TD_SEND_BEFORE_DB_COMMIT)
         return handle
     }
+
+    override suspend fun searchChatMessages(
+        chatId: Long,
+        query: String,
+        fromMessageId: Long,
+        limit: Int,
+    ): TdMessagePage = delegate.searchChatMessages(chatId, query, fromMessageId, limit)
+
+    override suspend fun getChatHistory(
+        chatId: Long,
+        fromMessageId: Long,
+        limit: Int,
+        onlyLocal: Boolean,
+    ): TdMessagePage = delegate.getChatHistory(chatId, fromMessageId, limit, onlyLocal)
+
+    override suspend fun getMessages(chatId: Long, messageIds: List<Long>): List<TdMessage?> =
+        delegate.getMessages(chatId, messageIds)
+
+    override suspend fun deleteMessages(chatId: Long, messageIds: List<Long>) =
+        delegate.deleteMessages(chatId, messageIds)
+
+    override suspend fun downloadMessageOriginal(
+        messageId: Long,
+        dest: java.io.File,
+        onProgress: (bytesDownloaded: Long) -> Unit,
+    ) = delegate.downloadMessageOriginal(messageId, dest, onProgress)
+
+    override suspend fun downloadMessageThumbnail(messageId: Long, dest: java.io.File) =
+        delegate.downloadMessageThumbnail(messageId, dest)
 }

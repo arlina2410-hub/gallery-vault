@@ -43,6 +43,11 @@ fun FaultError.toProviderError(): ProviderError = when (this) {
     FaultError.NetworkDrop -> ProviderError(code = null, message = message, kind = ProviderErrorKind.NETWORK)
 }
 
+/** A generic injected fault carries no typed error; classify it as unattributable. */
+fun InjectedFaultException.toProviderError(): ProviderError =
+    faultError?.toProviderError()
+        ?: ProviderError(code = null, message = "INJECTED_FAULT", kind = ProviderErrorKind.UNKNOWN)
+
 /**
  * Thrown by [FaultInjector.trigger] for THROW and EMIT_ERROR. A null [faultError] marks a
  * generic injected bug; otherwise callers may map it with [toProviderError].
