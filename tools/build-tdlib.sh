@@ -64,6 +64,22 @@ cd "$TD_SRC/example/android"
 if [[ "$BUILD_FLAGS" == *"-DTD_ENABLE_LTO=OFF"* ]]; then
   sed -i 's|string(APPEND CMAKE_CXX_FLAGS_RELWITHDEBINFO " -flto -Oz")|# -flto -Oz removed: TD_ENABLE_LTO=OFF|' CMakeLists.txt
 fi
+
+
+# Apply 16 KB ELF alignment to TDLib's JNI shared library.
+if ! grep -q 'max-page-size=16384' CMakeLists.txt; then
+  sed -i '/add_library(tdjni SHARED /a\
+  target_link_options(tdjni PRIVATE\
+    "-Wl,-z,max-page-size=16384"\
+    "-Wl,-z,common-page-size=16384"\
+  )' CMakeLists.txt
+fi
+
+grep -q 'max-page-size=16384' CMakeLists.txt || {
+  echo "ERROR: failed to apply 16 KB linker flags" >&2
+  exit 1
+}
+
 export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-2}"
 
 if [[ ! -x "$SDK/ndk/$NDK_VERSION/ndk-build" ]]; then
