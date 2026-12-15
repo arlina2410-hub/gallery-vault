@@ -64,11 +64,17 @@ jobs:
               valid=0
             fi
           done
-          cached_commit="$(sed -n 's/^TDLIB_COMMIT=//p' third_party/tdlib/.build-info 2>/dev/null || true)"
-          if [ "$cached_commit" != "$TDLIB_COMMIT" ]; then
+                    if [ "$cached_commit" != "$TDLIB_COMMIT" ]; then
             echo "Cached TDLib commit '$cached_commit' does not match pin '$TDLIB_COMMIT'"
             valid=0
           fi
+
+          # Reject cached binaries that fail Android 16 KB alignment.
+          if [ "$valid" -eq 1 ] && ! tools/check-16kb.sh; then
+            echo "Cached TDLib outputs fail the 16 KB alignment gate; rebuilding"
+            valid=0
+          fi
+
           if [ "$valid" -ne 1 ]; then
             rm -rf third_party/tdlib
             tools/build-tdlib.sh
