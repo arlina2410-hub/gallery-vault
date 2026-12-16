@@ -168,6 +168,17 @@ additive migration if measurements require it). There is no `date_added` column,
 
 ## 7. P1 setup outcome
 
-See `docs/DECISIONS_LOG.md` (2026-12-16 entry), `docs/design/DEPENDENCIES.md`,
-`docs/design/SKILL_VERSION`, and the P1 commits for the applied resolutions to #1, #2, #3, #5, #6,
-#14, #15, #16. Items #4, #7–#13, #17 remain open for later prompts/human tasks.
+Applied after this baseline snapshot (commit 2 of P1, see `docs/DECISIONS_LOG.md` 2026-12-16):
+`:app` and all modules use `compileSdk = 36` and `targetSdk = 36`; Compose BOM `2026.06.01`
+(UI `1.11.4`, Material3 `1.4.0`), `core-ktx 1.18.0`, Coil `3.5.0` and Haze `1.7.2` are the
+compileSdk-36-compatible pins. `:core:designsystem` and `:feature:gallery` are created and
+included; the catalog adds Paging `3.5.3`, Room Paging `2.8.5`, Coil 3 `3.5.0` (compose/video),
+Haze `1.7.2`, Telephoto `0.19.0` (zoomable Coil 3/flick), Media3 `1.11.1` (ExoPlayer/UI) and
+DataStore `1.3.0`. `MainActivity` calls `enableEdgeToEdge()` and wraps the harness in
+`safeDrawingPadding()`; the manifest opts into predictive back
+(`android:enableOnBackInvokedCallback="true"`) and `adjustResize`; both GitHub workflows request
+`platforms;android-36 build-tools;36.0.0`.
+
+See `docs/design/DEPENDENCIES.md`, `docs/design/SKILL_VERSION`, and the P1 commits for details.
+Items #4, #7–#13 and #17–#19 remain open for later prompts/human tasks; #14–#16 are applied and
+#19 is confirmed.

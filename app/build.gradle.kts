@@ -23,8 +23,7 @@ fun quoted(value: String): String =
 
 android {
     namespace = "com.example.gallerypoc"
-    compileSdk = 37
-    compileSdkMinor = 1
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.example.gallerypoc"

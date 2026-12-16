@@ -28,6 +28,8 @@ include(
     ":core:database",
     ":core:backup",
     ":core:media",
+    ":core:designsystem",
+    ":feature:gallery",
     ":provider:telegram",
     ":provider:fake",
 )
