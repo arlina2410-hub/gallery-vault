@@ -26,6 +26,9 @@ third_party/tdlib/
 third_party/openssl/
 third_party/build/
 
+# Cloned reference skill (not redistributed; see docs/design/SKILL_VERSION)
+.agents/skills/apple-design/
+
 # OS
 .DS_Store
 Thumbs.db
