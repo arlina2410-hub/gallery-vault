@@ -71,6 +71,11 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        (application as GalleryVaultApp).mediaIndexCoordinator.onResume()
+    }
 }
 
 @Composable

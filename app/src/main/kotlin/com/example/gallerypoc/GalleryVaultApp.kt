@@ -10,9 +10,14 @@ import com.example.gallerypoc.core.backup.recovery.StartupRecovery
 import com.example.gallerypoc.core.backup.restore.AppPrivateRestoreSink
 import com.example.gallerypoc.core.backup.restore.RestoreEngine
 import com.example.gallerypoc.core.backup.upload.UploadEngine
+import com.example.gallerypoc.core.media.AndroidMediaAccessProvider
+import com.example.gallerypoc.core.media.AndroidMediaStoreSource
+import com.example.gallerypoc.core.media.MediaIndexCoordinator
+import com.example.gallerypoc.core.media.MediaIndexer
 import com.example.gallerypoc.core.media.MediaUploadStager
 import com.example.gallerypoc.core.database.BackupTransactions
 import com.example.gallerypoc.core.database.GalleryDatabase
+import com.example.gallerypoc.core.database.MediaIndexTransactions
 import com.example.gallerypoc.core.database.RestoreTransactions
 import com.example.gallerypoc.core.database.RoomBackupTargetRegistrar
 import com.example.gallerypoc.core.model.SystemClock
@@ -52,6 +57,12 @@ class GalleryVaultApp : Application() {
     lateinit var uploadEngine: UploadEngine
         private set
 
+    lateinit var mediaIndexer: MediaIndexer
+        private set
+
+    lateinit var mediaIndexCoordinator: MediaIndexCoordinator
+        private set
+
     /** Debug builds honour fault specs; release builds compile the no-op. */
     val faultInjector: FaultInjector = FaultInjector()
 
@@ -79,6 +90,17 @@ class GalleryVaultApp : Application() {
             targetRegistrar = RoomBackupTargetRegistrar(database, SystemClock),
         )
         backupTransactions = BackupTransactions(database, SystemClock)
+        mediaIndexer = MediaIndexer(
+            transactions = MediaIndexTransactions(database, SystemClock),
+            source = AndroidMediaStoreSource(this),
+            accessProvider = AndroidMediaAccessProvider(this),
+        )
+        mediaIndexCoordinator = MediaIndexCoordinator(
+            context = this,
+            indexer = mediaIndexer,
+            scope = appScope,
+        )
+        mediaIndexCoordinator.start()
         backupProvider = telegramHost.backupProvider
         uploadEngine = UploadEngine(
             database = database,
