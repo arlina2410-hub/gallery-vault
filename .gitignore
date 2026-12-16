@@ -29,6 +29,9 @@ third_party/build/
 # Cloned reference skill (not redistributed; see docs/design/SKILL_VERSION)
 .agents/skills/apple-design/
 
+# Nippo font files are not redistributed in this public repo (see docs/design/FONTS.md)
+**/assets/fonts/nippo_*.ttf
+
 # OS
 .DS_Store
 Thumbs.db

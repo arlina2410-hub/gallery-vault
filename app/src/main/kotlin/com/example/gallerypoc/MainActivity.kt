@@ -46,6 +46,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.gallerypoc.core.backup.provider.AuthorizationStep
 import com.example.gallerypoc.core.backup.provider.ProviderAuthState
+import com.example.gallerypoc.core.designsystem.theme.GalleryVaultTheme
 import com.example.gallerypoc.core.media.EnqueueOutcome
 import com.example.gallerypoc.core.media.PickedMediaEnqueuer
 import com.example.gallerypoc.core.model.BackupState
@@ -65,7 +66,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
+            GalleryVaultTheme {
                 HarnessScreen(app = application as GalleryVaultApp)
             }
         }

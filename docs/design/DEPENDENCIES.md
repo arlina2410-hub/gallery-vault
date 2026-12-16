@@ -31,10 +31,11 @@ latest versions remain noted for a later deliberate SDK bump.
 | `androidx.core:core-ktx` | `1.18.0` | `1.19.1` | `1.19.x` declares `minCompileSdk=37`; `1.18.0` requires 36. |
 | Coil 3 | `3.5.0` | `3.7.0` | `coil-compose-android`/`coil-video` `3.6.0+` declare `minCompileSdk=37`; `3.5.0` requires 36. |
 | Haze | `1.7.2` | `2.3.0` | `haze-android` `1.7.3+`/`2.x` declares `minCompileSdk=37`; `1.7.2` has no API 37 floor. |
+| Lifecycle | `2.10.0` | `2.11.1` | `lifecycle-runtime-ktx 2.11.x` pulls `lifecycle-runtime-compose-android 2.11.x`, which declares `minCompileSdk=37`; `2.10.0` requires 35. |
 
 Already-compatible existing/new pins (verified or unchanged): Kotlin `2.5.0`, AGP `9.5.3`, KSP
 `2.3.15`, Hilt `2.61`, Room `2.8.5`, WorkManager `2.12.0`, coroutines `1.11.0`,
-`activity-compose 1.13.0` (`minCompileSdk=36`), lifecycle `2.11.1` (`minCompileSdk=34`),
+`activity-compose 1.13.0` (`minCompileSdk=36`),
 Media3 `1.11.1` (`minCompileSdk=36`), Paging `3.5.3` (`minCompileSdk=34`/`35`),
 Room Paging `2.8.5` (`minCompileSdk=34`), DataStore `1.3.0` (`minCompileSdk=34`), Telephoto
 `0.19.0` (`minCompileSdk=1`). Coil/Telephoto/JUnit test libraries are unchanged and use Apache-2.0
@@ -42,7 +43,8 @@ or MIT.
 
 ## Module placement
 
-- `:core:designsystem` — Compose BOM/UI/Material3, preview tooling, Haze (glass surface).
+- `:core:designsystem` — Compose BOM/UI/Material3/foundation, Material icons core, preview tooling, Haze (glass surface).
+- `:core:designsystem` assets — Inter 4.1 Regular/Medium (OFL-1.1) with `INTER_OFL.txt`; Nippo is not committed (see `docs/design/FONTS.md`). `androidx.compose.material:material-icons-core` (Apache-2.0) is BOM-managed and provides the Material overflow icon.
 - `:feature:gallery` — Paging runtime + Compose, Room Paging, Coil 3 compose + video, Telephoto
   zoomable + flick, Media3 ExoPlayer + UI, DataStore Preferences, plus `:core:designsystem`,
   `:core:model`, `:core:database`, `:core:media`.

@@ -17,6 +17,7 @@ phone numbers, OTPs, session data or private media.
 | **H-8** | Run the remaining live Phase 0 scenarios (T0-3, T0-4, T0-5, T0-7b, T0-8) using the checklists below and record sanitized evidence. Requires H-1, H-2, H-5 and a debug build containing TDLib. | Phase 0 exit report | **Open** |
 | **H-9** | Create the release signing keystore outside the repository, then add `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`, `TG_API_ID` and `TG_API_HASH` to GitHub Actions Secrets. Configure a protected `release` environment with required reviewers and protect `v*` tags. Never commit signing material. | `.github/workflows/release-apk.yml` | **Open** |
 | **H-10** | Run live **T0-7(a)** and **T0-7(b)** with `tools/verify-index-restore.sh`; record sanitized counts and the digest match. Blocked here: no `TG_API_ID`/`TG_API_HASH`, no attached device, and no real TDLib build (H-6). | `/p0-09` done criteria | **Open - blocked on H-1/H-2/H-5/H-6** |
+| **H-11** | Supply `nippo_medium.ttf` and its shipped license file; confirm the license permits app embedding/redistribution and record proof in `RELEASE_GATES.md`. Inject the font in CI from a secret or private artifact (see `docs/design/FONTS.md`); never commit it to the public repo. | P2 Nippo typography on branded builds | **Open — no Nippo files/license in checkout** |
 
 ## H-3 — sending the ToS inquiry
 

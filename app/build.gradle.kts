@@ -141,6 +141,7 @@ dependencies {
     implementation(project(":core:database"))
     implementation(project(":core:backup"))
     implementation(project(":core:media"))
+    implementation(project(":core:designsystem"))
     implementation(project(":provider:telegram"))
     implementation(project(":provider:fake"))
 
