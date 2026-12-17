@@ -254,3 +254,54 @@ delete checks. No live Telegram credentials needed.
 10. On Android 14+, confirm the viewer intentionally renders Ultra HDR photos without gain-map HDR
     (the sub-sampling pipeline does not preserve it); this is the documented skip, revisit only if
     the pipeline gains gain-map support.
+
+## P6 Selection, Albums and Search device check (H-5)
+
+Prerequisites: H-5 (device/emulator; API 29 and API 30+ preferred, arm64 API 34+), a debug build
+with a library of 500+ items (including at least two buckets whose display names match and at
+least one test copy per delete check), and a folder with `%` or `_` in a filename. Use test copies
+for delete checks only. No live Telegram credentials needed.
+
+1. Long-press a tile. Expected: selection starts with a haptic tick, the top bar shows the count,
+   and the floating action bar replaces the tab bar. Tap more tiles to toggle them: each selected
+   tile shows the dark scrim, amber border, check badge and "Selected" state. Drag to the top and
+   bottom edges and hold: expected edge auto-scroll continues and the range extends as new rows
+   appear, including across pages not yet loaded. Back clears selection first; leaving the app and
+   returning (or rotating) keeps the selection, while force-stop/process death does not store the
+   ID set in SavedStateHandle.
+2. With 500+ items selected, tap Share: expected the chooser receives at most 100 items and a
+   snackbar states the shared count out of the total; "Select all" then Share reports the cap.
+   Favorite toggles all selected items with no system dialog. Delete test copies on API 30+:
+   expected chunked system delete dialogs (one per 100 items) with no extra in-app confirmation;
+   cancel keeps the remaining items and confirm deletes that chunk. Delete on API 29: expected one
+   in-app confirmation, then direct delete; if recoverable consent appears grant it and confirm
+   deletion, and verify denial/failure leaves files with a snackbar. Cancel/deny paths must never
+   delete files outside the selection.
+3. TalkBack on the selection UI: selected tiles announce selected/favourite state and expose a
+   Select long-click action; top-bar Close/Select all and the three bottom actions are reachable
+   and labelled. At 200% font the count/action labels wrap or stack without clipping; actions are
+   ink-only on glass with adequate contrast over bright photos.
+4. Albums: open the Albums tab from the bottom bar. Expected: buckets are grouped by `bucket_id`
+   (two folders that share a display name appear as separate albums), covers and counts match,
+   and the empty state appears with no visible media. Open an album: expected detail rows show
+   thumbnail, name, album/date metadata and a labelled overflow. Hide an album from its overflow:
+   its items disappear from Library/timeline but the album stays listed with the "Hidden from
+   timeline" badge and "Show in timeline" action; toggle it back and confirm items return. Verify
+   the hidden state survives app restart. Confirm Back closes album detail first and Back again
+   returns to Library.
+5. Show in Library: from an album detail row, choose overflow → Show in Library. Expected: the
+   app returns to the Library on the All timeline, the album is unhidden if it was hidden, and the
+   grid scrolls to and highlights the matching row. Repeat from a search result and from the
+   Viewer overflow; expected the same jump and the Viewer closes cleanly.
+6. Search: type a filename fragment, an album name, `50%` or `a_b`, `March 2025`, `2025`,
+   `2025-03-15` and a date plus a filename term. Expected results settle after the debounce with
+   no false "No matches" flash, pending shows progress, no-match copy appears only when settled,
+   `%`/`_` match literally, and filename/album/date terms combine. Cycle all four sort chips: Date
+   taken and Date added show day headers, Name and Size show no headers; order changes correctly.
+   Clear button empties the query. Force-stop while on Search and relaunch: expected the selected
+   tab, query and sort restore.
+7. Open a photo and a video from album detail and from search results. Expected: the Viewer opens
+   and swipes through visible media; Back returns to the tab it was opened from. Rotate/resize and
+   use predictive back; check 200% font and RTL on Albums, Search and their empty/no-results
+   states. Confirm logcat has no file names, paths, dates or other PII from selection, albums or
+   search.

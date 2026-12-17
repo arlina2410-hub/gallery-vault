@@ -189,7 +189,10 @@ class MediaIndexerTest {
         assertEquals(200L, row?.dateModifiedSec)
         assertEquals(edited.generationModified, row?.generationModified)
         assertEquals("2048|200|${edited.generationModified}", row?.fingerprint)
-        assertEquals(200_000L, row?.sortTimeMs)
+        // DATE_ADDED stays at the original insertion time (100) while modification advances to 200,
+        // so the §6.1 coalesce uses date added before date modified.
+        assertEquals(100L, row?.dateAddedSec)
+        assertEquals(100_000L, row?.sortTimeMs)
         assertEquals(SourceStatus.MODIFIED, row?.sourceStatus)
         // App- and backup-owned columns are untouched by the MediaStore upsert.
         assertEquals(true, row?.isFavorite)

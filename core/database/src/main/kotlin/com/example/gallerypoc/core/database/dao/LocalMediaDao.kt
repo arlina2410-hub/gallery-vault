@@ -41,7 +41,8 @@ interface LocalMediaDao {
             "content_uri = :contentUri, relative_path = :relativePath, " +
             "display_name = :displayName, mime_type = :mimeType, media_type = :mediaType, " +
             "size_bytes = :sizeBytes, date_taken_ms = :dateTakenMs, " +
-            "date_modified_sec = :dateModifiedSec, generation_modified = :generationModified, " +
+            "date_modified_sec = :dateModifiedSec, date_added_sec = :dateAddedSec, " +
+            "generation_modified = :generationModified, " +
             "sort_time_ms = :sortTimeMs, width = :width, height = :height, " +
             "duration_ms = :durationMs, bucket_id = :bucketId, bucket_name = :bucketName, " +
             "source_status = CASE " +
@@ -63,6 +64,7 @@ interface LocalMediaDao {
         sizeBytes: Long,
         dateTakenMs: Long?,
         dateModifiedSec: Long,
+        dateAddedSec: Long = 0L,
         generationModified: Long,
         sortTimeMs: Long,
         width: Int,
@@ -113,10 +115,18 @@ interface LocalMediaDao {
 
     @Query("SELECT COUNT(*) FROM local_media")
     suspend fun count(): Long
+
     /** Room-only favorite flag; never touches MediaStore or backup-owned columns. */
     @Query(
         "UPDATE local_media SET is_favorite = :favorite " +
             "WHERE volume_name = :volumeName AND media_store_id = :mediaStoreId",
     )
     suspend fun setFavorite(volumeName: String, mediaStoreId: Long, favorite: Boolean): Int
+
+    /** P6 batch favorite update; callers chunk ids to stay below SQLite's bind limit. */
+    @Query(
+        "UPDATE local_media SET is_favorite = :favorite " +
+            "WHERE volume_name = :volumeName AND media_store_id IN (:mediaStoreIds)",
+    )
+    suspend fun setFavorites(volumeName: String, mediaStoreIds: List<Long>, favorite: Boolean): Int
 }

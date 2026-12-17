@@ -1,6 +1,7 @@
 package com.example.gallerypoc.feature.gallery.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
@@ -41,6 +43,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -117,6 +121,8 @@ internal fun MediaTile(
     zoneId: ZoneId,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val colors = GalleryTheme.colors
     val typography = GalleryTheme.typography
@@ -135,6 +141,12 @@ internal fun MediaTile(
         else -> stringResource(R.string.library_photo_description, dateTime)
     }
     val favorite = stringResource(R.string.library_favorite)
+    val selectedLabel = stringResource(R.string.library_selected_state)
+    val selectLabel = stringResource(R.string.library_select_item)
+    val stateText = listOfNotNull(
+        selectedLabel.takeIf { selected },
+        favorite.takeIf { entity.isFavorite },
+    ).joinToString(", ").takeIf { it.isNotEmpty() }
     val openLabel = stringResource(
         if (isVideo) R.string.library_open_video else R.string.library_open_photo,
     )
@@ -143,10 +155,24 @@ internal fun MediaTile(
         modifier = modifier
             .aspectRatio(1f)
             .background(colors.surface)
+            .then(
+                if (selected) {
+                    Modifier.border(3.dp, colors.accent)
+                } else {
+                    Modifier
+                },
+            )
             .clickable(role = Role.Button, onClickLabel = openLabel, onClick = onClick)
             .semantics(mergeDescendants = true) {
                 contentDescription = description
-                if (entity.isFavorite) stateDescription = favorite
+                this.selected = selected
+                if (stateText != null) stateDescription = stateText
+                if (onLongClick != null) {
+                    onLongClick(label = selectLabel) {
+                        onLongClick()
+                        true
+                    }
+                }
             },
     ) {
         AsyncImage(
@@ -155,6 +181,29 @@ internal fun MediaTile(
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.28f)),
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp)
+                    .size(24.dp)
+                    .background(colors.accent, CircleShape)
+                    .border(2.dp, colors.onAccent, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = colors.onAccent,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
         if (isVideo) {
             Box(
                 modifier = Modifier

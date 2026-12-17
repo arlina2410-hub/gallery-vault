@@ -146,6 +146,7 @@ class AndroidMediaStoreSource(context: Context) : MediaStoreSource {
             add(MediaStore.MediaColumns.SIZE)
             add(MediaStore.MediaColumns.DATE_TAKEN)
             add(MediaStore.MediaColumns.DATE_MODIFIED)
+            add(MediaStore.MediaColumns.DATE_ADDED)
             add(MediaStore.MediaColumns.WIDTH)
             add(MediaStore.MediaColumns.HEIGHT)
             add(MediaStore.MediaColumns.DURATION)
@@ -176,6 +177,7 @@ class AndroidMediaStoreSource(context: Context) : MediaStoreSource {
             val sizeIdx = it.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
             val takenIdx = it.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_TAKEN)
             val modifiedIdx = it.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
+            val addedIdx = it.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_ADDED)
             val widthIdx = it.getColumnIndexOrThrow(MediaStore.MediaColumns.WIDTH)
             val heightIdx = it.getColumnIndexOrThrow(MediaStore.MediaColumns.HEIGHT)
             val durationIdx = it.getColumnIndexOrThrow(MediaStore.MediaColumns.DURATION)
@@ -200,6 +202,7 @@ class AndroidMediaStoreSource(context: Context) : MediaStoreSource {
                         sizeIdx = sizeIdx,
                         takenIdx = takenIdx,
                         modifiedIdx = modifiedIdx,
+                        addedIdx = addedIdx,
                         widthIdx = widthIdx,
                         heightIdx = heightIdx,
                         durationIdx = durationIdx,
@@ -226,6 +229,7 @@ class AndroidMediaStoreSource(context: Context) : MediaStoreSource {
         sizeIdx: Int,
         takenIdx: Int,
         modifiedIdx: Int,
+        addedIdx: Int,
         widthIdx: Int,
         heightIdx: Int,
         durationIdx: Int,
@@ -251,6 +255,8 @@ class AndroidMediaStoreSource(context: Context) : MediaStoreSource {
             cursor.getLong(takenIdx).takeIf { it > 0L }
         }
         val duration = if (cursor.isNull(durationIdx)) null else cursor.getLong(durationIdx)
+        val dateModified = if (cursor.isNull(modifiedIdx)) 0L else cursor.getLong(modifiedIdx)
+        val dateAdded = if (cursor.isNull(addedIdx)) 0L else cursor.getLong(addedIdx)
         val bucketId = cursor.getString(bucketIdIdx) ?: ""
         val bucketName = cursor.getString(bucketNameIdx) ?: bucketId
         val generation = if (generationIdx >= 0) cursor.getLong(generationIdx) else 0L
@@ -264,7 +270,8 @@ class AndroidMediaStoreSource(context: Context) : MediaStoreSource {
             mediaType = mediaType,
             sizeBytes = if (cursor.isNull(sizeIdx)) 0L else cursor.getLong(sizeIdx),
             dateTakenMs = dateTaken,
-            dateModifiedSec = if (cursor.isNull(modifiedIdx)) 0L else cursor.getLong(modifiedIdx),
+            dateModifiedSec = dateModified,
+            dateAddedSec = if (dateAdded > 0L) dateAdded else dateModified,
             generationModified = generation,
             width = if (cursor.isNull(widthIdx)) 0 else cursor.getInt(widthIdx),
             height = if (cursor.isNull(heightIdx)) 0 else cursor.getInt(heightIdx),

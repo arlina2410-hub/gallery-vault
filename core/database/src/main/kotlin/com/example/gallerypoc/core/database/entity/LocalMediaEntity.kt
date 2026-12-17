@@ -27,6 +27,7 @@ import com.example.gallerypoc.core.model.SourceStatus
         Index(value = ["generation_modified"]),
         Index(value = ["hash_status", "backup_intent"]),
         Index(value = ["sort_time_ms", "media_store_id"]),
+        Index(value = ["date_added_sec", "media_store_id"]),
     ],
 )
 data class LocalMediaEntity(
@@ -40,6 +41,7 @@ data class LocalMediaEntity(
     @ColumnInfo(name = "size_bytes") val sizeBytes: Long,
     @ColumnInfo(name = "date_taken_ms") val dateTakenMs: Long? = null,
     @ColumnInfo(name = "date_modified_sec") val dateModifiedSec: Long,
+    @ColumnInfo(name = "date_added_sec", defaultValue = "0") val dateAddedSec: Long = 0L,
     @ColumnInfo(name = "generation_modified") val generationModified: Long,
     @ColumnInfo(name = "sort_time_ms") val sortTimeMs: Long,
     @ColumnInfo(name = "width", defaultValue = "0") val width: Int = 0,

@@ -125,4 +125,65 @@
     <string name="viewer_info_location_denied">Location access wasn\'t granted</string>
     <string name="viewer_info_reading">Reading details…</string>
     <string name="viewer_unknown_value">—</string>
+
+    <string name="library_selected_state">Selected</string>
+    <string name="library_select_item">Select</string>
+    <plurals name="library_selection_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="library_selection_clear">Clear selection</string>
+    <string name="library_selection_select_all">Select all</string>
+    <string name="library_selection_share">Share</string>
+    <string name="library_selection_favorite">Favorite</string>
+    <string name="library_selection_delete">Delete</string>
+    <string name="library_show_in_library">Show in Library</string>
+    <string name="library_untitled">Untitled</string>
+    <string name="library_share_chooser_title">Share with</string>
+    <string name="library_share_capped">Sharing the first %1$d of %2$d items. Share in smaller batches to include the rest.</string>
+    <string name="library_share_unavailable">No app can share these items</string>
+    <string name="library_delete_failed">Couldn\'t delete some items</string>
+    <plurals name="library_delete_title">
+        <item quantity="one">Delete this item?</item>
+        <item quantity="other">Delete %1$d items?</item>
+    </plurals>
+    <plurals name="library_delete_body">
+        <item quantity="one">This removes it from your device.</item>
+        <item quantity="other">This removes them from your device.</item>
+    </plurals>
+    <string name="library_delete_confirm">Delete</string>
+    <string name="library_delete_cancel">Cancel</string>
+
+    <string name="albums_title">Albums</string>
+    <plurals name="albums_item_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="albums_hidden_badge">Hidden from timeline</string>
+    <string name="albums_hide_action">Hide from timeline</string>
+    <string name="albums_show_action">Show in timeline</string>
+    <string name="albums_album_options">Album options for %1$s</string>
+    <string name="albums_open_label">Open album %1$s</string>
+    <string name="albums_back">Back to albums</string>
+    <string name="albums_empty_title">No albums yet</string>
+    <string name="albums_empty_body">Photos and videos are grouped into albums by folder.</string>
+    <string name="albums_detail_empty">No items in this album</string>
+    <string name="albums_album_fallback">Album</string>
+
+    <string name="search_title">Search</string>
+    <string name="search_placeholder">Search library</string>
+    <string name="search_clear">Clear search</string>
+    <string name="search_searching">Searching…</string>
+    <string name="search_sort_label">Sort by</string>
+    <string name="search_sort_date_taken">Date taken</string>
+    <string name="search_sort_date_added">Date added</string>
+    <string name="search_sort_name">Name</string>
+    <string name="search_sort_size">Size</string>
+    <string name="search_empty_title">Search your library</string>
+    <string name="search_empty_body">Search by file name, album or date, like March 2025.</string>
+    <string name="search_no_results_title">No matches</string>
+    <string name="search_no_results_body">Try another file name, album or date.</string>
+    <string name="search_item_more_actions">More actions for %1$s</string>
+    <string name="media_photo_type">Photo</string>
+    <string name="media_video_type">Video</string>
 </resources>

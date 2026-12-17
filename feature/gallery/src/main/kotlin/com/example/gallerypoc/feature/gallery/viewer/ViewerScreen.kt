@@ -34,6 +34,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
@@ -126,6 +127,7 @@ fun ViewerRoute(
     viewModel: ViewerViewModel,
     launch: ViewerLaunch,
     onClose: () -> Unit,
+    onShowInLibrary: ((MediaKey) -> Unit)? = null,
     sharedModifier: @Composable (MediaKey) -> Modifier = { Modifier },
     modifier: Modifier = Modifier,
 ) {
@@ -153,6 +155,7 @@ fun ViewerRoute(
             viewModel = viewModel,
             launch = launch,
             onClose = onClose,
+            onShowInLibrary = onShowInLibrary,
             sharedModifier = sharedModifier,
             modifier = modifier,
         )
@@ -164,6 +167,7 @@ private fun ViewerScreen(
     viewModel: ViewerViewModel,
     launch: ViewerLaunch,
     onClose: () -> Unit,
+    onShowInLibrary: ((MediaKey) -> Unit)?,
     sharedModifier: @Composable (MediaKey) -> Modifier,
     modifier: Modifier = Modifier,
 ) {
@@ -373,6 +377,16 @@ private fun ViewerScreen(
             requestDelete(entity)
         }
     }
+    val showInLibraryAction: (() -> Unit)? = if (onShowInLibrary != null) {
+        currentItem?.let { entity ->
+            {
+                actionsExpanded = false
+                onShowInLibrary(MediaKey(entity.volumeName, entity.mediaStoreId))
+            }
+        }
+    } else {
+        null
+    }
 
     Box(
         modifier = modifier
@@ -401,6 +415,7 @@ private fun ViewerScreen(
                 onShare = shareAction,
                 onEdit = editAction,
                 onUseAs = useAsAction,
+                onShowInLibrary = showInLibraryAction,
                 onDelete = deleteAction,
             )
         }
@@ -706,6 +721,7 @@ private fun ViewerTopBar(
     onShare: (() -> Unit)?,
     onEdit: (() -> Unit)?,
     onUseAs: (() -> Unit)?,
+    onShowInLibrary: (() -> Unit)?,
     onDelete: (() -> Unit)?,
 ) {
     val colors = GalleryTheme.colors
@@ -766,7 +782,7 @@ private fun ViewerTopBar(
                 }
             }
             if (onToggleFavorite != null || onShare != null || onEdit != null ||
-                onUseAs != null || onDelete != null
+                onUseAs != null || onShowInLibrary != null || onDelete != null
             ) {
                 Box {
                     IconButton(onClick = { onActionsExpandedChange(true) }) {
@@ -840,6 +856,22 @@ private fun ViewerTopBar(
                                     onUseAs()
                                 },
                                 leading = null,
+                            )
+                        }
+                        if (onShowInLibrary != null) {
+                            ViewerMenuItem(
+                                text = stringResource(R.string.library_show_in_library),
+                                onClick = {
+                                    onActionsExpandedChange(false)
+                                    onShowInLibrary()
+                                },
+                                leading = {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.List,
+                                        contentDescription = null,
+                                        tint = colors.ink,
+                                    )
+                                },
                             )
                         }
                         if (onDelete != null) {

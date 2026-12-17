@@ -337,11 +337,14 @@ internal fun PartialAccessBanner(
     }
 }
 
+/** Bottom destinations shared by Library, Albums and Search. */
+enum class GalleryTab { LIBRARY, ALBUMS, SEARCH }
+
 @Composable
-internal fun LibraryBottomBar(
-    hazeState: HazeState,
-    onAlbumsClick: (() -> Unit)?,
-    onSearchClick: (() -> Unit)?,
+internal fun GalleryBottomBar(
+    selectedTab: GalleryTab,
+    onSelectTab: (GalleryTab) -> Unit,
+    hazeState: HazeState?,
     onMeasured: (IntSize) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -365,23 +368,20 @@ internal fun LibraryBottomBar(
             BottomDestination(
                 icon = Icons.Filled.DateRange,
                 label = stringResource(R.string.library_bottom_library),
-                isSelected = true,
-                enabled = true,
-                onClick = {},
+                isSelected = selectedTab == GalleryTab.LIBRARY,
+                onClick = { onSelectTab(GalleryTab.LIBRARY) },
             )
             BottomDestination(
                 icon = Icons.AutoMirrored.Filled.List,
                 label = stringResource(R.string.library_bottom_albums),
-                isSelected = false,
-                enabled = onAlbumsClick != null,
-                onClick = onAlbumsClick ?: {},
+                isSelected = selectedTab == GalleryTab.ALBUMS,
+                onClick = { onSelectTab(GalleryTab.ALBUMS) },
             )
             BottomDestination(
                 icon = Icons.Filled.Search,
                 label = stringResource(R.string.library_bottom_search),
-                isSelected = false,
-                enabled = onSearchClick != null,
-                onClick = onSearchClick ?: {},
+                isSelected = selectedTab == GalleryTab.SEARCH,
+                onClick = { onSelectTab(GalleryTab.SEARCH) },
             )
         }
     }
@@ -392,7 +392,6 @@ private fun RowScope.BottomDestination(
     icon: ImageVector,
     label: String,
     isSelected: Boolean,
-    enabled: Boolean,
     onClick: () -> Unit,
 ) {
     val colors = GalleryTheme.colors
@@ -402,25 +401,17 @@ private fun RowScope.BottomDestination(
     // PHASE1 §2 allows only ink text and icons on glass; ink stays above 4.5:1 over the worst
     // backdrop in both themes, while inkMuted falls to ~3.5:1 (light) and ~4.1:1 (dark).
     val contentColor = colors.ink
-    val comingSoon = if (enabled) {
-        null
-    } else {
-        stringResource(R.string.library_coming_soon_state)
-    }
 
     Column(
         modifier = Modifier
             .weight(1f)
             .heightIn(min = 56.dp)
             .clickable(
-                enabled = enabled,
                 role = Role.Tab,
                 onClick = onClick,
             )
             .semantics(mergeDescendants = true) {
                 this.selected = isSelected
-                if (!enabled) disabled()
-                if (comingSoon != null) stateDescription = comingSoon
             },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,

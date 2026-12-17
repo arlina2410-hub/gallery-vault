@@ -37,6 +37,8 @@ data class MediaStoreItem(
     val sizeBytes: Long,
     val dateTakenMs: Long?,
     val dateModifiedSec: Long,
+    /** MediaStore DATE_ADDED in seconds; defaults to modification time for older test fixtures. */
+    val dateAddedSec: Long = dateModifiedSec,
     val generationModified: Long,
     val width: Int,
     val height: Int,
@@ -45,11 +47,14 @@ data class MediaStoreItem(
     val bucketName: String,
 ) {
     /**
-     * Existing sort-time definition (PRD §6.1): capture time when present and non-zero, otherwise
-     * file modification time. All values are UTC epoch milliseconds.
+     * Sort-time definition (PRD §6.1, with zero capture dates treated as unavailable):
+     * capture time when present and non-zero, otherwise date added into the collection,
+     * otherwise file modification time. All values are UTC epoch milliseconds.
      */
     fun sortTimeMs(): Long =
-        dateTakenMs?.takeIf { it > 0L } ?: (dateModifiedSec.coerceAtLeast(0L) * 1_000L)
+        dateTakenMs?.takeIf { it > 0L }
+            ?: dateAddedSec.takeIf { it > 0L }?.let { it * 1_000L }
+            ?: (dateModifiedSec.coerceAtLeast(0L) * 1_000L)
 
     /**
      * Existing fingerprint definition: decimal `size|date_modified_seconds|generation`.
@@ -68,6 +73,7 @@ data class MediaStoreItem(
         sizeBytes = sizeBytes,
         dateTakenMs = dateTakenMs,
         dateModifiedSec = dateModifiedSec,
+        dateAddedSec = dateAddedSec,
         generationModified = generationModified,
         sortTimeMs = sortTimeMs(),
         width = width,

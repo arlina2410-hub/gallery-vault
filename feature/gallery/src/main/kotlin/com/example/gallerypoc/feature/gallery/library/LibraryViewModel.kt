@@ -11,13 +11,18 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.paging.Pager
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import com.example.gallerypoc.core.database.MediaIndexTransactions
+import com.example.gallerypoc.core.database.dao.GalleryDao
 import com.example.gallerypoc.core.database.dao.TimelineDao
 import com.example.gallerypoc.core.database.dao.TimelineSortRow
+import com.example.gallerypoc.core.database.entity.LocalMediaEntity
 import com.example.gallerypoc.core.model.Clock
 import com.example.gallerypoc.core.model.SystemClock
 import com.example.gallerypoc.feature.gallery.preferences.LibraryPreferenceState
 import com.example.gallerypoc.feature.gallery.preferences.LibraryPreferences
+import com.example.gallerypoc.feature.gallery.selection.SelectionPolicy
 import com.example.gallerypoc.feature.gallery.timeline.ColumnCounts
+import com.example.gallerypoc.feature.gallery.timeline.MediaKey
 import com.example.gallerypoc.feature.gallery.timeline.OnThisDayMemories
 import com.example.gallerypoc.feature.gallery.timeline.TimelineFilter
 import com.example.gallerypoc.feature.gallery.timeline.TimelineLayout
@@ -26,8 +31,11 @@ import com.example.gallerypoc.feature.gallery.timeline.TimelinePagingSource
 import com.example.gallerypoc.feature.gallery.timeline.TimelineRow
 import com.example.gallerypoc.feature.gallery.timeline.onThisDayMemories
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -59,13 +67,38 @@ data class LibraryUiState(
     val dismissedOnThisDayDate: String? = null,
 )
 
+/** One-shot multi-select actions that need an Activity, launcher or snackbar in the UI layer. */
+sealed interface LibrarySelectionEvent {
+    data class Share(
+        val entities: List<LocalMediaEntity>,
+        val omittedCount: Int,
+    ) : LibrarySelectionEvent
+
+    data class RequestDelete(
+        val entities: List<LocalMediaEntity>,
+    ) : LibrarySelectionEvent
+}
+
 class LibraryViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val timelineDao: TimelineDao,
+    private val galleryDao: GalleryDao,
+    private val mediaIndexTransactions: MediaIndexTransactions,
     private val preferences: LibraryPreferences,
     private val clock: Clock,
     private val zoneId: ZoneId,
 ) : ViewModel() {
+    private val _selectedKeys = MutableStateFlow<Set<MediaKey>>(emptySet())
+    val selectedKeys: StateFlow<Set<MediaKey>> = _selectedKeys
+
+    private val _pendingShowKey = MutableStateFlow<MediaKey?>(null)
+    val pendingShowKey: StateFlow<MediaKey?> = _pendingShowKey
+
+    private val _selectionEvents = MutableSharedFlow<LibrarySelectionEvent>(extraBufferCapacity = 4)
+    val selectionEvents: SharedFlow<LibrarySelectionEvent> = _selectionEvents
+
+    private var selectionAnchor: MediaKey? = null
+    private var selectionJob: Job? = null
 
     private data class LayoutQuery(
         val filter: TimelineFilter,
@@ -192,6 +225,7 @@ class LibraryViewModel(
 
     fun setFilter(filter: TimelineFilter) {
         if (filterFlow.value == filter) return
+        clearSelection()
         savedStateHandle[KEY_FILTER] = filter.name
         clearSavedAnchor()
         _restoreAnchor.value = null
@@ -202,9 +236,147 @@ class LibraryViewModel(
         viewModelScope.launch { preferences.setColumnCount(normalized) }
     }
 
-    /** P6 Albums UI uses this hook to keep chosen albums out of the timeline. */
+    /** P6 Albums UI writes hidden album IDs; the timeline excludes them via one SQL query. */
     fun setHiddenBucketIds(bucketIds: Set<String>) {
         viewModelScope.launch { preferences.setHiddenBucketIds(bucketIds) }
+    }
+
+    fun startSelection(key: MediaKey) {
+        selectionJob?.cancel()
+        selectionJob = null
+        selectionAnchor = key
+        _selectedKeys.value = setOf(key)
+    }
+
+    fun toggleSelection(key: MediaKey) {
+        val current = _selectedKeys.value
+        if (current.isEmpty()) {
+            startSelection(key)
+            return
+        }
+        selectionAnchor = key
+        _selectedKeys.value = if (key in current) current - key else current + key
+    }
+
+    /**
+     * Extends the selection from the long-press anchor to [target]. The ordered key list comes
+     * from Room, so the range includes items on Paging pages that are not loaded yet.
+     */
+    fun extendSelection(target: MediaKey) {
+        val anchor = selectionAnchor
+        if (anchor == null) {
+            startSelection(target)
+            return
+        }
+        if (anchor == target) {
+            _selectedKeys.value = setOf(anchor)
+            return
+        }
+        selectionJob?.cancel()
+        val filter = filterFlow.value.queryName
+        val hidden = TimelineLayout.hiddenBucketList(preferenceState.value.hiddenBucketIds)
+        selectionJob = viewModelScope.launch {
+            val keys = galleryDao.orderedMediaKeys(filter, hidden)
+                .map { MediaKey(it.volumeName, it.mediaStoreId) }
+            if (selectionAnchor != anchor) return@launch
+            _selectedKeys.value = SelectionPolicy.resolveRangeOrEndpoints(keys, anchor, target)
+        }
+    }
+
+    fun selectAll() {
+        selectionJob?.cancel()
+        val filter = filterFlow.value.queryName
+        val hidden = TimelineLayout.hiddenBucketList(preferenceState.value.hiddenBucketIds)
+        selectionJob = viewModelScope.launch {
+            val keys = galleryDao.orderedMediaKeys(filter, hidden)
+                .map { MediaKey(it.volumeName, it.mediaStoreId) }
+            if (keys.isNotEmpty()) {
+                selectionAnchor = keys.first()
+                _selectedKeys.value = keys.toCollection(LinkedHashSet())
+            }
+        }
+    }
+
+    fun clearSelection() {
+        selectionJob?.cancel()
+        selectionJob = null
+        selectionAnchor = null
+        _selectedKeys.value = emptySet()
+    }
+
+    fun shareSelected() {
+        viewModelScope.launch {
+            val entities = selectedEntities()
+            if (entities.isEmpty()) return@launch
+            val plan = SelectionPolicy.sharePlan(entities)
+            _selectionEvents.emit(
+                LibrarySelectionEvent.Share(
+                    entities = plan.shared,
+                    omittedCount = plan.omittedCount,
+                ),
+            )
+        }
+    }
+
+    fun deleteSelected() {
+        viewModelScope.launch {
+            val entities = selectedEntities()
+            if (entities.isNotEmpty()) {
+                _selectionEvents.emit(LibrarySelectionEvent.RequestDelete(entities))
+            }
+        }
+    }
+
+    fun favoriteSelected() {
+        viewModelScope.launch {
+            val entities = selectedEntities()
+            if (entities.isEmpty()) return@launch
+            val makeFavorite = entities.any { !it.isFavorite }
+            val volumeIds = entities.groupBy({ it.volumeName }, { it.mediaStoreId })
+            mediaIndexTransactions.setFavorites(volumeIds, makeFavorite)
+            clearSelection()
+        }
+    }
+
+    private suspend fun selectedEntities(): List<LocalMediaEntity> {
+        val keys = _selectedKeys.value
+        if (keys.isEmpty()) return emptyList()
+        val entities = ArrayList<LocalMediaEntity>(keys.size)
+        for ((volumeName, group) in keys.groupBy { it.volumeName }) {
+            val ids = group.map { it.mediaStoreId }
+            for (chunk in SelectionPolicy.chunks(ids, SelectionPolicy.QUERY_CHUNK_SIZE)) {
+                entities += galleryDao.mediaByVolumeAndIds(volumeName, chunk)
+            }
+        }
+        return entities.sortedWith(
+            compareByDescending<LocalMediaEntity> { it.sortTimeMs }
+                .thenByDescending { it.mediaStoreId },
+        )
+    }
+
+    /**
+     * Jumps the Library to [key]: always shows the full timeline, unhides its album if hidden,
+     * and asks the screen to scroll to its row once that layout has loaded.
+     */
+    fun showInLibrary(key: MediaKey) {
+        clearSelection()
+        viewModelScope.launch {
+            val entity = galleryDao.findMedia(key.volumeName, key.mediaStoreId)
+            val hidden = preferenceState.value.hiddenBucketIds
+            if (entity != null && entity.bucketId in hidden) {
+                preferences.setHiddenBucketIds(hidden - entity.bucketId)
+            }
+            if (filterFlow.value != TimelineFilter.ALL) {
+                savedStateHandle[KEY_FILTER] = TimelineFilter.ALL.name
+            }
+            clearSavedAnchor()
+            _restoreAnchor.value = null
+            _pendingShowKey.value = key
+        }
+    }
+
+    fun consumePendingShow() {
+        _pendingShowKey.value = null
     }
 
     fun dismissOnThisDay() {
@@ -247,6 +419,8 @@ class LibraryViewModel(
         fun factory(
             context: Context,
             timelineDao: TimelineDao,
+            galleryDao: GalleryDao,
+            mediaIndexTransactions: MediaIndexTransactions,
             clock: Clock = SystemClock,
             zoneId: ZoneId = ZoneId.systemDefault(),
         ): ViewModelProvider.Factory {
@@ -256,6 +430,8 @@ class LibraryViewModel(
                     LibraryViewModel(
                         savedStateHandle = createSavedStateHandle(),
                         timelineDao = timelineDao,
+                        galleryDao = galleryDao,
+                        mediaIndexTransactions = mediaIndexTransactions,
                         preferences = LibraryPreferences(appContext),
                         clock = clock,
                         zoneId = zoneId,

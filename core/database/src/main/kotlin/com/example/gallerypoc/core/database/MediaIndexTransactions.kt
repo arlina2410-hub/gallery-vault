@@ -39,6 +39,7 @@ class MediaIndexTransactions(
                         sizeBytes = item.sizeBytes,
                         dateTakenMs = item.dateTakenMs,
                         dateModifiedSec = item.dateModifiedSec,
+                        dateAddedSec = item.dateAddedSec,
                         generationModified = item.generationModified,
                         sortTimeMs = item.sortTimeMs,
                         width = item.width,
@@ -83,6 +84,20 @@ class MediaIndexTransactions(
         database.withTransaction {
             localMedia.setFavorite(volumeName, mediaStoreId, favorite) > 0
         }
+
+    /** P6 multi-select favorite: one transaction, chunks stay below SQLite's bind limit. */
+    suspend fun setFavorites(volumeIds: Map<String, Collection<Long>>, favorite: Boolean): Int {
+        if (volumeIds.isEmpty()) return 0
+        var changed = 0
+        database.withTransaction {
+            for ((volumeName, ids) in volumeIds) {
+                ids.toList().chunked(SQLITE_BIND_CHUNK).forEach { chunk ->
+                    changed += localMedia.setFavorites(volumeName, chunk, favorite)
+                }
+            }
+        }
+        return changed
+    }
 
     suspend fun idStatuses(volumeName: String): List<LocalMediaIdStatus> =
         localMedia.idStatuses(volumeName)

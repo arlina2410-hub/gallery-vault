@@ -65,9 +65,17 @@ import com.example.gallerypoc.core.model.BackupState
 import com.example.gallerypoc.core.model.RemoteIndexEntry
 import com.example.gallerypoc.core.model.RemoteRef
 import com.example.gallerypoc.core.model.SystemClock
+import com.example.gallerypoc.core.database.entity.LocalMediaEntity
+import com.example.gallerypoc.feature.gallery.albums.AlbumsRoute
+import com.example.gallerypoc.feature.gallery.albums.AlbumsViewModel
+import com.example.gallerypoc.feature.gallery.library.GalleryTab
 import com.example.gallerypoc.feature.gallery.library.LibraryRoute
 import com.example.gallerypoc.feature.gallery.library.LibraryViewModel
+import com.example.gallerypoc.feature.gallery.search.SearchRoute
+import com.example.gallerypoc.feature.gallery.search.SearchViewModel
 import com.example.gallerypoc.feature.gallery.timeline.MediaKey
+import com.example.gallerypoc.feature.gallery.timeline.TimelineFilter
+import com.example.gallerypoc.feature.gallery.timeline.TimelineLayoutMode
 import com.example.gallerypoc.feature.gallery.viewer.ViewerLaunch
 import com.example.gallerypoc.feature.gallery.viewer.ViewerRoute
 import com.example.gallerypoc.feature.gallery.viewer.ViewerViewModel
@@ -100,7 +108,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private sealed interface GalleryDestination {
-    data object Library : GalleryDestination
+    data class Tab(val tab: GalleryTab) : GalleryDestination
     data class Viewer(val launch: ViewerLaunch) : GalleryDestination
 }
 
@@ -115,6 +123,9 @@ private fun GalleryVaultRoot(app: GalleryVaultApp) {
     var viewerLaunch by rememberSaveable(stateSaver = ViewerLaunchSaver) {
         mutableStateOf<ViewerLaunch?>(null)
     }
+    var selectedTabName by rememberSaveable { mutableStateOf(GalleryTab.LIBRARY.name) }
+    val selectedTab = GalleryTab.entries.firstOrNull { it.name == selectedTabName }
+        ?: GalleryTab.LIBRARY
     var mediaAccess by remember { mutableStateOf(app.mediaAccessProvider.currentAccess()) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -136,22 +147,63 @@ private fun GalleryVaultRoot(app: GalleryVaultApp) {
         onPauseOrDispose {}
     }
     BackHandler(enabled = showHarness) { showHarness = false }
+    BackHandler(enabled = !showHarness && viewerLaunch == null &&
+        selectedTab != GalleryTab.LIBRARY) {
+        selectedTabName = GalleryTab.LIBRARY.name
+    }
 
     if (showHarness) {
         HarnessScreen(app = app)
     } else {
         val context = LocalContext.current
+        val galleryDao = app.database.galleryDao()
+        val mediaIndexTransactions = remember(app) {
+            MediaIndexTransactions(app.database, SystemClock)
+        }
         val libraryViewModel: LibraryViewModel = viewModel(
-            factory = LibraryViewModel.factory(context, app.database.timelineDao()),
+            factory = LibraryViewModel.factory(
+                context = context,
+                timelineDao = app.database.timelineDao(),
+                galleryDao = galleryDao,
+                mediaIndexTransactions = mediaIndexTransactions,
+                clock = SystemClock,
+            ),
         )
         val viewerViewModel: ViewerViewModel = viewModel(
             factory = ViewerViewModel.factory(
                 timelineDao = app.database.timelineDao(),
-                mediaIndexTransactions = MediaIndexTransactions(app.database, SystemClock),
+                mediaIndexTransactions = mediaIndexTransactions,
             ),
         )
+        val albumsViewModel: AlbumsViewModel = viewModel(
+            factory = AlbumsViewModel.factory(context, galleryDao),
+        )
+        val searchViewModel: SearchViewModel = viewModel(
+            factory = SearchViewModel.factory(galleryDao, SystemClock),
+        )
         val destination = viewerLaunch?.let(GalleryDestination::Viewer)
-            ?: GalleryDestination.Library
+            ?: GalleryDestination.Tab(selectedTab)
+        val switchTab: (GalleryTab) -> Unit = { tab ->
+            if (tab != selectedTab) selectedTabName = tab.name
+        }
+        val showInLibrary: (MediaKey) -> Unit = { key ->
+            viewerLaunch = null
+            selectedTabName = GalleryTab.LIBRARY.name
+            libraryViewModel.showInLibrary(key)
+        }
+        val openAuxMedia: (LocalMediaEntity) -> Unit = { entity ->
+            val state = libraryViewModel.uiState.value
+            viewerLaunch = ViewerLaunch(
+                key = MediaKey(entity.volumeName, entity.mediaStoreId),
+                filter = TimelineFilter.ALL,
+                hiddenBucketIds = state.hiddenBucketIds - entity.bucketId,
+                layoutMode = TimelineLayoutMode.forColumns(state.columns),
+                today = state.today,
+            )
+        }
+        val showEntityInLibrary: (LocalMediaEntity) -> Unit = { entity ->
+            showInLibrary(MediaKey(entity.volumeName, entity.mediaStoreId))
+        }
         val motion = GalleryTheme.motion
         val heroBoundsTransform = remember(motion) {
             BoundsTransform { _, _ ->
@@ -165,7 +217,12 @@ private fun GalleryVaultRoot(app: GalleryVaultApp) {
             val sharedScope = this
             AnimatedContent(
                 targetState = destination,
-                contentKey = { target -> target is GalleryDestination.Viewer },
+                contentKey = { target ->
+                    when (target) {
+                        is GalleryDestination.Viewer -> "viewer"
+                        is GalleryDestination.Tab -> "tab:${target.tab.name}"
+                    }
+                },
                 label = "library-viewer",
             ) { target ->
                 val visibilityScope = this
@@ -181,25 +238,42 @@ private fun GalleryVaultRoot(app: GalleryVaultApp) {
                     }
                 }
                 when (target) {
-                    GalleryDestination.Library -> LibraryRoute(
-                        viewModel = libraryViewModel,
-                        mediaAccess = mediaAccess,
-                        onRequestMediaAccess = requestAccess,
-                        onOpenMedia = { launch -> viewerLaunch = launch },
-                        sharedTileModifier = sharedTileModifier,
-                        onOpenAlbums = null,
-                        onOpenSearch = null,
-                        onOpenDiagnostics = if (BuildConfig.DEBUG) {
-                            { showHarness = true }
-                        } else {
-                            null
-                        },
-                    )
+                    is GalleryDestination.Tab -> when (target.tab) {
+                        GalleryTab.LIBRARY -> LibraryRoute(
+                            viewModel = libraryViewModel,
+                            mediaAccess = mediaAccess,
+                            onRequestMediaAccess = requestAccess,
+                            onOpenMedia = { launch -> viewerLaunch = launch },
+                            sharedTileModifier = sharedTileModifier,
+                            onOpenAlbums = { switchTab(GalleryTab.ALBUMS) },
+                            onOpenSearch = { switchTab(GalleryTab.SEARCH) },
+                            onOpenDiagnostics = if (BuildConfig.DEBUG) {
+                                { showHarness = true }
+                            } else {
+                                null
+                            },
+                        )
+
+                        GalleryTab.ALBUMS -> AlbumsRoute(
+                            viewModel = albumsViewModel,
+                            onSelectTab = switchTab,
+                            onOpenMedia = openAuxMedia,
+                            onShowInLibrary = showEntityInLibrary,
+                        )
+
+                        GalleryTab.SEARCH -> SearchRoute(
+                            viewModel = searchViewModel,
+                            onSelectTab = switchTab,
+                            onOpenMedia = openAuxMedia,
+                            onShowInLibrary = showEntityInLibrary,
+                        )
+                    }
 
                     is GalleryDestination.Viewer -> ViewerRoute(
                         viewModel = viewerViewModel,
                         launch = target.launch,
                         onClose = { viewerLaunch = null },
+                        onShowInLibrary = showInLibrary,
                         sharedModifier = sharedTileModifier,
                     )
                 }
