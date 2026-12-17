@@ -26,6 +26,7 @@ import com.example.gallerypoc.core.model.SourceStatus
         Index(value = ["bucket_id", "sort_time_ms"]),
         Index(value = ["generation_modified"]),
         Index(value = ["hash_status", "backup_intent"]),
+        Index(value = ["sort_time_ms", "media_store_id"]),
     ],
 )
 data class LocalMediaEntity(

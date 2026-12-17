@@ -1,0 +1,744 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "0131458dd4f96ac066b398d678241a18",
+    "entities": [
+      {
+        "tableName": "local_media",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`volume_name` TEXT NOT NULL, `media_store_id` INTEGER NOT NULL, `content_uri` TEXT NOT NULL, `relative_path` TEXT NOT NULL, `display_name` TEXT NOT NULL, `mime_type` TEXT NOT NULL, `media_type` TEXT NOT NULL, `size_bytes` INTEGER NOT NULL, `date_taken_ms` INTEGER, `date_modified_sec` INTEGER NOT NULL, `generation_modified` INTEGER NOT NULL, `sort_time_ms` INTEGER NOT NULL, `width` INTEGER NOT NULL DEFAULT 0, `height` INTEGER NOT NULL DEFAULT 0, `duration_ms` INTEGER, `bucket_id` TEXT NOT NULL, `bucket_name` TEXT NOT NULL, `is_favorite` INTEGER NOT NULL DEFAULT 0, `blob_sha256` TEXT, `hash_status` TEXT NOT NULL, `fingerprint` TEXT NOT NULL, `backup_intent` TEXT NOT NULL, `source_status` TEXT NOT NULL, PRIMARY KEY(`volume_name`, `media_store_id`), FOREIGN KEY(`blob_sha256`) REFERENCES `content_blobs`(`sha256`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "volumeName",
+            "columnName": "volume_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mediaStoreId",
+            "columnName": "media_store_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contentUri",
+            "columnName": "content_uri",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "relativePath",
+            "columnName": "relative_path",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "displayName",
+            "columnName": "display_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mimeType",
+            "columnName": "mime_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mediaType",
+            "columnName": "media_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sizeBytes",
+            "columnName": "size_bytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dateTakenMs",
+            "columnName": "date_taken_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "dateModifiedSec",
+            "columnName": "date_modified_sec",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "generationModified",
+            "columnName": "generation_modified",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sortTimeMs",
+            "columnName": "sort_time_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "width",
+            "columnName": "width",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "height",
+            "columnName": "height",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "durationMs",
+            "columnName": "duration_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "bucketId",
+            "columnName": "bucket_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bucketName",
+            "columnName": "bucket_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isFavorite",
+            "columnName": "is_favorite",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "blobSha256",
+            "columnName": "blob_sha256",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "hashStatus",
+            "columnName": "hash_status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fingerprint",
+            "columnName": "fingerprint",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "backupIntent",
+            "columnName": "backup_intent",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceStatus",
+            "columnName": "source_status",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "volume_name",
+            "media_store_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_local_media_blob_sha256",
+            "unique": false,
+            "columnNames": [
+              "blob_sha256"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_local_media_blob_sha256` ON `${TABLE_NAME}` (`blob_sha256`)"
+          },
+          {
+            "name": "index_local_media_bucket_id_sort_time_ms",
+            "unique": false,
+            "columnNames": [
+              "bucket_id",
+              "sort_time_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_local_media_bucket_id_sort_time_ms` ON `${TABLE_NAME}` (`bucket_id`, `sort_time_ms`)"
+          },
+          {
+            "name": "index_local_media_generation_modified",
+            "unique": false,
+            "columnNames": [
+              "generation_modified"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_local_media_generation_modified` ON `${TABLE_NAME}` (`generation_modified`)"
+          },
+          {
+            "name": "index_local_media_hash_status_backup_intent",
+            "unique": false,
+            "columnNames": [
+              "hash_status",
+              "backup_intent"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_local_media_hash_status_backup_intent` ON `${TABLE_NAME}` (`hash_status`, `backup_intent`)"
+          },
+          {
+            "name": "index_local_media_sort_time_ms_media_store_id",
+            "unique": false,
+            "columnNames": [
+              "sort_time_ms",
+              "media_store_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_local_media_sort_time_ms_media_store_id` ON `${TABLE_NAME}` (`sort_time_ms`, `media_store_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "content_blobs",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "blob_sha256"
+            ],
+            "referencedColumns": [
+              "sha256"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "content_blobs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sha256` TEXT NOT NULL, `size_bytes` INTEGER NOT NULL, `mime_type` TEXT NOT NULL, `first_seen_at_ms` INTEGER NOT NULL, PRIMARY KEY(`sha256`))",
+        "fields": [
+          {
+            "fieldPath": "sha256",
+            "columnName": "sha256",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sizeBytes",
+            "columnName": "size_bytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mimeType",
+            "columnName": "mime_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "firstSeenAtMs",
+            "columnName": "first_seen_at_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "sha256"
+          ]
+        }
+      },
+      {
+        "tableName": "backup_targets",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`target_id` TEXT NOT NULL, `provider_type` TEXT NOT NULL, `account_identifier` TEXT NOT NULL, `destination_type` TEXT NOT NULL, `destination_chat_id` TEXT, `is_active` INTEGER NOT NULL, `status` TEXT NOT NULL, `encryption_mode` TEXT NOT NULL, PRIMARY KEY(`target_id`))",
+        "fields": [
+          {
+            "fieldPath": "targetId",
+            "columnName": "target_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "providerType",
+            "columnName": "provider_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "accountIdentifier",
+            "columnName": "account_identifier",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "destinationType",
+            "columnName": "destination_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "destinationChatId",
+            "columnName": "destination_chat_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isActive",
+            "columnName": "is_active",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "encryptionMode",
+            "columnName": "encryption_mode",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "target_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_backup_targets_provider_type_account_identifier_destination_type_destination_chat_id",
+            "unique": true,
+            "columnNames": [
+              "provider_type",
+              "account_identifier",
+              "destination_type",
+              "destination_chat_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_backup_targets_provider_type_account_identifier_destination_type_destination_chat_id` ON `${TABLE_NAME}` (`provider_type`, `account_identifier`, `destination_type`, `destination_chat_id`)"
+          }
+        ]
+      },
+      {
+        "tableName": "backup_records",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`record_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `target_id` TEXT NOT NULL, `blob_sha256` TEXT NOT NULL, `state` TEXT NOT NULL, `pause_reason` TEXT, `client_tx_id` TEXT, `remote_message_id` INTEGER, `remote_file_unique_id` TEXT, `remote_thumb_unique_id` TEXT, `remote_acknowledged_at_ms` INTEGER, `verified_at_ms` INTEGER, `last_error_code` INTEGER, `last_error_message` TEXT, `retry_count` INTEGER NOT NULL DEFAULT 0, `next_retry_at_ms` INTEGER, `updated_at_ms` INTEGER NOT NULL, FOREIGN KEY(`target_id`) REFERENCES `backup_targets`(`target_id`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`blob_sha256`) REFERENCES `content_blobs`(`sha256`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "recordId",
+            "columnName": "record_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetId",
+            "columnName": "target_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "blobSha256",
+            "columnName": "blob_sha256",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "state",
+            "columnName": "state",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pauseReason",
+            "columnName": "pause_reason",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "clientTxId",
+            "columnName": "client_tx_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "remoteMessageId",
+            "columnName": "remote_message_id",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "remoteFileUniqueId",
+            "columnName": "remote_file_unique_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "remoteThumbUniqueId",
+            "columnName": "remote_thumb_unique_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "remoteAcknowledgedAtMs",
+            "columnName": "remote_acknowledged_at_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "verifiedAtMs",
+            "columnName": "verified_at_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastErrorCode",
+            "columnName": "last_error_code",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastErrorMessage",
+            "columnName": "last_error_message",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "retryCount",
+            "columnName": "retry_count",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "nextRetryAtMs",
+            "columnName": "next_retry_at_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "updatedAtMs",
+            "columnName": "updated_at_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "record_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_backup_records_target_id_blob_sha256",
+            "unique": true,
+            "columnNames": [
+              "target_id",
+              "blob_sha256"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_backup_records_target_id_blob_sha256` ON `${TABLE_NAME}` (`target_id`, `blob_sha256`)"
+          },
+          {
+            "name": "index_backup_records_target_id_remote_message_id",
+            "unique": true,
+            "columnNames": [
+              "target_id",
+              "remote_message_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_backup_records_target_id_remote_message_id` ON `${TABLE_NAME}` (`target_id`, `remote_message_id`)"
+          },
+          {
+            "name": "index_backup_records_blob_sha256",
+            "unique": false,
+            "columnNames": [
+              "blob_sha256"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_backup_records_blob_sha256` ON `${TABLE_NAME}` (`blob_sha256`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "backup_targets",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "target_id"
+            ],
+            "referencedColumns": [
+              "target_id"
+            ]
+          },
+          {
+            "table": "content_blobs",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "blob_sha256"
+            ],
+            "referencedColumns": [
+              "sha256"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "upload_attempts",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`attempt_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `record_id` INTEGER NOT NULL, `attempt_no` INTEGER NOT NULL, `client_tx_id` TEXT NOT NULL, `td_pending_message_id` INTEGER, `staged_file_path` TEXT, `staged_sha256` TEXT NOT NULL, `staged_bytes` INTEGER NOT NULL, `started_at_ms` INTEGER NOT NULL, `completed_at_ms` INTEGER, `outcome` TEXT NOT NULL, FOREIGN KEY(`record_id`) REFERENCES `backup_records`(`record_id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "attemptId",
+            "columnName": "attempt_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recordId",
+            "columnName": "record_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "attemptNo",
+            "columnName": "attempt_no",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clientTxId",
+            "columnName": "client_tx_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tdPendingMessageId",
+            "columnName": "td_pending_message_id",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "stagedFilePath",
+            "columnName": "staged_file_path",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "stagedSha256",
+            "columnName": "staged_sha256",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stagedBytes",
+            "columnName": "staged_bytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedAtMs",
+            "columnName": "started_at_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "completedAtMs",
+            "columnName": "completed_at_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "outcome",
+            "columnName": "outcome",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "attempt_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_upload_attempts_record_id",
+            "unique": false,
+            "columnNames": [
+              "record_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_upload_attempts_record_id` ON `${TABLE_NAME}` (`record_id`)"
+          },
+          {
+            "name": "index_upload_attempts_client_tx_id",
+            "unique": true,
+            "columnNames": [
+              "client_tx_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_upload_attempts_client_tx_id` ON `${TABLE_NAME}` (`client_tx_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "backup_records",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "record_id"
+            ],
+            "referencedColumns": [
+              "record_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "restore_jobs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`restore_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `record_id` INTEGER NOT NULL, `target_display_name` TEXT NOT NULL, `target_relative_path` TEXT NOT NULL, `final_display_name` TEXT, `conflict_policy` TEXT NOT NULL, `state` TEXT NOT NULL, `bytes_downloaded` INTEGER NOT NULL, `total_bytes` INTEGER NOT NULL, `staging_path` TEXT, `restored_content_uri` TEXT, `error_message` TEXT, `created_at_ms` INTEGER NOT NULL, `updated_at_ms` INTEGER NOT NULL, FOREIGN KEY(`record_id`) REFERENCES `backup_records`(`record_id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "restoreId",
+            "columnName": "restore_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recordId",
+            "columnName": "record_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetDisplayName",
+            "columnName": "target_display_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetRelativePath",
+            "columnName": "target_relative_path",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "finalDisplayName",
+            "columnName": "final_display_name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "conflictPolicy",
+            "columnName": "conflict_policy",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "state",
+            "columnName": "state",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bytesDownloaded",
+            "columnName": "bytes_downloaded",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalBytes",
+            "columnName": "total_bytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stagingPath",
+            "columnName": "staging_path",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "restoredContentUri",
+            "columnName": "restored_content_uri",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "errorMessage",
+            "columnName": "error_message",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdAtMs",
+            "columnName": "created_at_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtMs",
+            "columnName": "updated_at_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "restore_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_restore_jobs_record_id",
+            "unique": false,
+            "columnNames": [
+              "record_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_restore_jobs_record_id` ON `${TABLE_NAME}` (`record_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "backup_records",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "record_id"
+            ],
+            "referencedColumns": [
+              "record_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "sync_checkpoints",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`key` TEXT NOT NULL, `value` TEXT NOT NULL, `updated_at_ms` INTEGER NOT NULL, PRIMARY KEY(`key`))",
+        "fields": [
+          {
+            "fieldPath": "key",
+            "columnName": "key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value",
+            "columnName": "value",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtMs",
+            "columnName": "updated_at_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "key"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0131458dd4f96ac066b398d678241a18')"
+    ]
+  }
+}
