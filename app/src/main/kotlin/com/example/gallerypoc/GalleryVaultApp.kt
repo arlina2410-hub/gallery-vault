@@ -80,6 +80,7 @@ class GalleryVaultApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        installVariantStrictMode()
         installGalleryImageLoader(this)
         database = GalleryDatabase.open(this)
         val prefs = getSharedPreferences(HARNESS_PREFS, Context.MODE_PRIVATE)

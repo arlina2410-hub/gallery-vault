@@ -440,6 +440,49 @@ class MediaIndexerTest {
     }
 
     @Test
+    fun mediaStoreSyncNeverTouchesDebugSyntheticRows() = runBlocking {
+        val synthetic = MediaStoreItem(
+            volumeName = "debug_synthetic",
+            mediaStoreId = 9_000_000_000_000L,
+            contentUri = "synthetic://media/debug_synthetic/9000000000000",
+            relativePath = "Synthetic/Album-01/",
+            displayName = "synthetic_00000.jpg",
+            mimeType = "image/jpeg",
+            mediaType = MediaType.PHOTO,
+            sizeBytes = 123,
+            dateTakenMs = 500,
+            dateModifiedSec = 1,
+            generationModified = 1,
+            width = 1,
+            height = 1,
+            durationMs = null,
+            bucketId = "synthetic-bucket-01",
+            bucketName = "Synthetic 01",
+        ).toEntity().copy(
+            backupIntent = BackupIntent.EXCLUDED,
+            hashStatus = HashStatus.NONE,
+            sourceStatus = SourceStatus.PRESENT,
+        )
+        db.localMediaDao().insert(synthetic)
+
+        val result = indexer.sync(SyncReason.PERMISSION_CHANGED)
+        assertEquals(0, result.markedMissing)
+        assertEquals(0, result.markedNotVisible)
+        assertEquals(
+            SourceStatus.PRESENT,
+            db.localMediaDao().find("debug_synthetic", 9_000_000_000_000L)?.sourceStatus,
+        )
+
+        access.access = MediaAccess.NONE
+        val noAccess = indexer.sync(SyncReason.PERMISSION_CHANGED)
+        assertTrue(noAccess.noAccess)
+        assertEquals(
+            SourceStatus.PRESENT,
+            db.localMediaDao().find("debug_synthetic", 9_000_000_000_000L)?.sourceStatus,
+        )
+    }
+
+    @Test
     fun olderApiDeltaUsesDateModifiedWithOverlapAndStillReconcilesDeletes() = runBlocking {
         val oldSource = FakeMediaStoreSource(supportsGeneration = false)
         val oldIndexer = MediaIndexer(

@@ -22,6 +22,15 @@
                 <action android:name="com.example.gallerypoc.DEBUG_DUMP_STATE" />
             </intent-filter>
         </receiver>
+        <!-- Debug-only: stress dataset for P8 benchmarks; writes files/debug/synthetic-seed.json. -->
+        <receiver
+            android:name=".debug.DebugSeedReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.example.gallerypoc.DEBUG_SEED_SYNTHETIC" />
+                <action android:name="com.example.gallerypoc.DEBUG_CLEAR_SYNTHETIC" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

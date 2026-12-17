@@ -63,6 +63,7 @@ private const val HARNESS_ACTIVITY_CLASS: String = "com.example.gallerypoc.debug
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private var externalRequest by mutableStateOf<ExternalViewRequest?>(null)
+    private var fullyDrawnReported = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -82,6 +83,12 @@ class MainActivity : ComponentActivity() {
                     reduceTransparency = preferenceState.reduceTransparency,
                     externalRequest = externalRequest,
                     onCloseExternal = ::closeExternalViewer,
+                    onLibraryFullyDrawn = {
+                        if (!fullyDrawnReported) {
+                            fullyDrawnReported = true
+                            reportFullyDrawn()
+                        }
+                    },
                 )
             }
         }
@@ -132,6 +139,7 @@ private fun GalleryVaultRoot(
     reduceTransparency: Boolean,
     externalRequest: ExternalViewRequest?,
     onCloseExternal: () -> Unit,
+    onLibraryFullyDrawn: () -> Unit,
 ) {
     var viewerLaunch by rememberSaveable(stateSaver = ViewerLaunchSaver) {
         mutableStateOf<ViewerLaunch?>(null)
@@ -313,6 +321,7 @@ private fun GalleryVaultRoot(
                         onOpenAlbums = { switchTab(GalleryTab.ALBUMS) },
                         onOpenSearch = { switchTab(GalleryTab.SEARCH) },
                         onOpenSettings = { showSettings = true },
+                        onFullyDrawn = onLibraryFullyDrawn,
                     )
 
                     GalleryTab.ALBUMS -> AlbumsRoute(

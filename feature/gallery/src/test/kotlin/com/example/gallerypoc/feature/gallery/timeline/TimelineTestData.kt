@@ -59,4 +59,6 @@ internal fun LocalMediaEntity.toSortRow(): TimelineSortRow = TimelineSortRow(
     mediaType = mediaType,
     generationModified = generationModified,
     dateModifiedSec = dateModifiedSec,
+    isFavorite = isFavorite,
+    durationMs = durationMs,
 )

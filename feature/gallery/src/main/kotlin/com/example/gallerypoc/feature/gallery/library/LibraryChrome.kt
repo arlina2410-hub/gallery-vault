@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
@@ -65,6 +66,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.gallerypoc.core.designsystem.glass.GlassSurface
 import com.example.gallerypoc.core.designsystem.theme.GalleryTheme
@@ -90,6 +92,7 @@ internal fun LibraryHeader(
     val typography = GalleryTheme.typography
     val spacing = GalleryTheme.spacing
     val motion = GalleryTheme.motion
+    val startOrigin = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else 0f
     var menuExpanded by remember { mutableStateOf(false) }
     val jumpLabel = stringResource(R.string.library_jump_to_month)
     val moreLabel = stringResource(R.string.library_more_options)
@@ -141,7 +144,7 @@ internal fun LibraryHeader(
                         modifier = Modifier.graphicsLayer {
                             scaleX = dateScale
                             scaleY = dateScale
-                            transformOrigin = TransformOrigin(0f, 0.5f)
+                            transformOrigin = TransformOrigin(startOrigin, 0.5f)
                         },
                     )
                 }

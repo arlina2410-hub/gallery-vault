@@ -16,6 +16,8 @@ data class TimelineSortRow(
     @ColumnInfo(name = "media_type") val mediaType: MediaType,
     @ColumnInfo(name = "generation_modified") val generationModified: Long,
     @ColumnInfo(name = "date_modified_sec") val dateModifiedSec: Long,
+    @ColumnInfo(name = "is_favorite") val isFavorite: Boolean = false,
+    @ColumnInfo(name = "duration_ms") val durationMs: Long? = null,
 )
 
 /**
@@ -56,7 +58,7 @@ interface TimelineDao {
      */
     @Query(
         "SELECT volume_name, media_store_id, sort_time_ms, content_uri, media_type, " +
-            "generation_modified, date_modified_sec FROM local_media " +
+            "generation_modified, date_modified_sec, is_favorite, duration_ms FROM local_media " +
             "WHERE source_status IN ('PRESENT', 'MODIFIED') " +
             "AND bucket_id NOT IN (:hiddenBucketIds) " +
             "AND (:filter = 'ALL' " +
@@ -72,7 +74,7 @@ interface TimelineDao {
     /** Same ordering as [timelineRows], re-emitted whenever `local_media` changes. */
     @Query(
         "SELECT volume_name, media_store_id, sort_time_ms, content_uri, media_type, " +
-            "generation_modified, date_modified_sec FROM local_media " +
+            "generation_modified, date_modified_sec, is_favorite, duration_ms FROM local_media " +
             "WHERE source_status IN ('PRESENT', 'MODIFIED') " +
             "AND bucket_id NOT IN (:hiddenBucketIds) " +
             "AND (:filter = 'ALL' " +

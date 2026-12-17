@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 val localProperties = Properties().apply {
@@ -55,6 +56,19 @@ android {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
+
+        // Build types `benchmarkRelease` and `nonMinifiedRelease` are created by the
+        // androidx.baselineprofile plugin from `release` for profile generation/benchmarking.
+        // Locally they use the debug key so they can be installed on a physical phone; they
+        // are never distributed.
+        create("benchmarkRelease") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+        }
+        create("nonMinifiedRelease") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
 
     buildFeatures {
@@ -76,9 +90,21 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
+}
+
+baselineProfile {
+    // Let a phone-generated profile land under app/src/release/generated/baselineProfiles
+    // so it can be reviewed and committed after a real device run.
+    saveInSrc = true
 }
 
 kotlin {
@@ -128,9 +154,15 @@ val verifyReleaseGates = tasks.register("verifyReleaseGates") {
     }
 }
 
+// The baseline-profile plugin derives local profiling build types (`benchmarkRelease`,
+// `nonMinifiedRelease`) from `release`. They are debug-signed, never distributed and exist only
+// for on-device Macrobenchmark/Baseline Profile runs, so the distribution release gate targets
+// the `release` variant and any future distributable release variants instead.
 tasks.matching {
     val name = it.name
     name.contains("Release") &&
+        !name.contains("BenchmarkRelease") &&
+        !name.contains("NonMinifiedRelease") &&
         (name.startsWith("assemble") || name.startsWith("bundle") || name.startsWith("publish"))
 }.configureEach {
     dependsOn(verifyReleaseGates)
@@ -152,6 +184,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.profileinstaller)
     implementation(libs.kotlinx.coroutines.android)
 
     implementation(platform(libs.androidx.compose.bom))
@@ -167,6 +200,9 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
+    testImplementation(libs.robolectric)
+
+    baselineProfile(project(":benchmark"))
 }
 
 // The mandated verification command is `testDebugUnitTest`; pure-JVM modules have no variant-named test task.

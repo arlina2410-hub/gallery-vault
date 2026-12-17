@@ -18,6 +18,7 @@ phone numbers, OTPs, session data or private media.
 | **H-9** | Create the release signing keystore outside the repository, then add `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`, `TG_API_ID` and `TG_API_HASH` to GitHub Actions Secrets. Configure a protected `release` environment with required reviewers and protect `v*` tags. Never commit signing material. | `.github/workflows/release-apk.yml` | **Open** |
 | **H-10** | Run live **T0-7(a)** and **T0-7(b)** with `tools/verify-index-restore.sh`; record sanitized counts and the digest match. Blocked here: no `TG_API_ID`/`TG_API_HASH`, no attached device, and no real TDLib build (H-6). | `/p0-09` done criteria | **Open - blocked on H-1/H-2/H-5/H-6** |
 | **H-11** | Supply `nippo_medium.ttf` and its shipped license file; confirm the license permits app embedding/redistribution and record proof in `RELEASE_GATES.md`. Inject the font in CI from a secret or private artifact (see `docs/design/FONTS.md`); never commit it to the public repo. | P2 Nippo typography on branded builds | **Open — no Nippo files/license in checkout** |
+| **H-12** | Run the P8 phone checks in `docs/design/BENCHMARKS.md` and the P8 section below: 50,000-row debug seed (real media untouched), StrictMode logcat, TalkBack at largest font, RTL, animator scale 0, 48 dp targets, Macrobenchmarks (cold start `timeToFullDisplayMs` < 500 ms; scroll `frameDurationCpuMs` P95 ≤ 16.6 ms) and `./gradlew :app:generateReleaseBaselineProfile`, then record the phone model, API level and raw metrics in `docs/design/PHASE1_REPORT.md`. | P8 performance and accessibility targets | **Open — no device attached (H-5)** |
 
 ## H-3 — sending the ToS inquiry
 
@@ -354,3 +355,56 @@ checks. No live Telegram credentials needed.
    Show labels, and external viewer Back/More. At 200% font and RTL verify Settings and state
    messages wrap without clipping and all actions stay reachable. Check light/dark theme and
    logcat: no file names, paths, URIs, phone numbers, GPS or keys from P7 flows.
+
+## P8 Performance, accessibility and benchmark device check (H-5, H-12)
+
+Prerequisites: H-5 (physical phone preferred, API 34+ recommended; API 33+ needed for
+Baseline Profile collection), USB debugging, a real gallery on the phone (test copies only
+for destructive checks) and the debug build. Full command reference:
+`docs/design/BENCHMARKS.md`.
+
+1. **Debug synthetic seeder (never touches real media).** Note the real photo count first.
+   Seed 50,000 rows either from Library overflow → Settings → Developer → Diagnostics →
+   Synthetic media (debug) → **Seed 50,000**, or over adb:
+   `adb shell am broadcast -a com.example.gallerypoc.DEBUG_SEED_SYNTHETIC -p com.example.gallerypoc --ei count 50000`,
+   then `adb shell run-as com.example.gallerypoc cat files/debug/synthetic-seed.json`.
+   Expected: `volume_name=debug_synthetic`, `synthetic_rows=50000`, real rows still present
+   and unchanged; the Library shows 50,000 colour placeholders (no disk/MediaStore reads),
+   scrolls and jump-to-month/scrub work; removing the seed
+   (`DEBUG_CLEAR_SYNTHETIC` or **Remove synthetic**) restores the real-only timeline and
+   real files/photos are never deleted or modified. After a normal media sync, synthetic
+   rows must not appear as missing/errors.
+2. **StrictMode (debug only).** With `adb logcat -c` then `adb logcat -s StrictMode:V`
+   running, scroll the seeded timeline, pinch columns, open Albums/Search, open a
+   photo/video and its Details sheet, rotate, and return. Expected: no main-thread
+   disk/network violations or leaked-closeable reports in ordinary navigation; note any
+   reported stack traces in the report. On a release-like build StrictMode is absent.
+3. **TalkBack + largest font (200%).** Enable TalkBack and set Display → Font size to the
+   largest (200%). Walk Library, Albums, Search, Viewer (photo, video, info sheet), external
+   viewer, Settings and every empty/loading/error state. Expected: tiles announce type,
+   date, time, duration for video, favorite and selected state; loading indicators have
+   labels; no important text or action is clipped or unreachable; Search's header scrolls
+   internally instead of pushing results off-screen; all tiles/chips/controls have at least
+   48 dp touch targets.
+4. **RTL and animator scale 0.** Force RTL layout direction (Developer options → Force RTL
+   layout direction) and walk the screens: directional icons (Back, list/overflow) mirror
+   and the Living Date/header layout flips without clipping. Set Developer options →
+   Animator duration scale to **Off** and walk Library → Viewer → back, pinch/scrub, filter
+   chips and sheets: movement snaps/fades, nothing disappears or gets stuck.
+5. **Macrobenchmarks on a release-like build.** Following §4–§5 of
+   `docs/design/BENCHMARKS.md`, install `benchmarkRelease`, grant media access, warm the
+   index once, then run `./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest`.
+   Expected targets with real media and warm index: `timeToFullDisplayMs` (median cold
+   start, `reportFullyDrawn` after first timeline content) **< 500 ms**;
+   `frameDurationCpuMs` P95 scrolling **≤ 16.6 ms** (record `frameOverrunMs` P95 too).
+   Do not use the synthetic debug dataset for these release-target numbers.
+6. **Baseline Profile generation.** With the phone connected, unlocked and permissions
+   granted, run `./gradlew :app:generateReleaseBaselineProfile`. Expected: the two
+   `BaselineProfileGenerator` tests pass on the phone (`useConnectedDevices = true`, no
+   emulator), a profile appears under `app/src/release/generated/baselineProfiles/`, and
+   `assembleBenchmarkRelease` packages it as `assets/dexopt/baseline.prof`. Review before
+   committing; record the command output, phone model, Android API, media count and date.
+7. **Release hygiene.** Confirm the release-like build (and `release` when the gate is
+   approved) has no Developer → Diagnostics row, no debug harness/seeder/receiver classes,
+   and that `assembleRelease` still fails `verifyReleaseGates` while
+   `telegram_tos_written_approval=false`.

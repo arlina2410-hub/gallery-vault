@@ -267,6 +267,7 @@ internal fun JumpToMonthSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = spacing.touchTarget)
                             .clickable(
                                 role = Role.Button,
                                 onClickLabel = stringResource(

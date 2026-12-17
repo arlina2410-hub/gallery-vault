@@ -14,6 +14,9 @@ fun createGalleryImageLoader(context: Context): ImageLoader {
     return ImageLoader.Builder(appContext)
         .components {
             add(MediaThumbnailKeyer())
+            // Variant hooks run before the MediaStore fetcher so debug synthetic requests
+            // (volume "debug_synthetic" / scheme "synthetic") never reach ContentResolver.
+            addVariantImageComponents(appContext)
             add(MediaThumbnailFetcher.Factory(appContext.contentResolver))
         }
         .memoryCache {

@@ -24,6 +24,7 @@ rootProject.name = "GalleryVault"
 
 include(
     ":app",
+    ":benchmark",
     ":core:model",
     ":core:database",
     ":core:backup",

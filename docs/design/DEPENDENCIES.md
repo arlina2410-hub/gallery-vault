@@ -41,6 +41,23 @@ Room Paging `2.8.5` (`minCompileSdk=34`), DataStore `1.3.0` (`minCompileSdk=34`)
 `0.19.0` (`minCompileSdk=1`). Coil/Telephoto/JUnit test libraries are unchanged and use Apache-2.0
 or MIT.
 
+## P8 performance and benchmark tooling
+
+| Library / plugin | Version | Coordinates in catalog | License | Placement / notes |
+|---|---|---|---|---|
+| Macrobenchmark JUnit4 | `1.5.0` | `androidx.benchmark:benchmark-macro-junit4` | Apache-2.0 | `:benchmark` test module only (`MacrobenchmarkRule`, `StartupTimingMetric`, `FrameTimingMetric`, `BaselineProfileRule`); API verified with `javap` against the resolved AAR. |
+| Baseline Profile Gradle plugin | `1.5.0` | plugin `androidx.baselineprofile` | Apache-2.0 | Applied to `:app` (consumer, `saveInSrc = true`) and `:benchmark` (producer, `useConnectedDevices = true`); creates `benchmarkRelease`/`nonMinifiedRelease` profiling clones from `release`. |
+| Profile Installer | `1.4.1` | `androidx.profileinstaller:profileinstaller` | Apache-2.0 | `:app` runtime dependency so release builds install the packaged Baseline Profile. |
+| UI Automator | `2.4.1` | `androidx.test.uiautomator:uiautomator` | Apache-2.0 | `:benchmark` for `By.res("timeline_grid")` and fling actions (Compose `testTag` exposed via `testTagsAsResourceId`). |
+| AndroidX Test Runner | `1.7.0` | `androidx.test:runner` | Apache-2.0 | `:benchmark` instrumentation runner (`androidx.test.runner.AndroidJUnitRunner`). |
+| AndroidX Test Ext JUnit | `1.3.0` | `androidx.test.ext:junit` | Apache-2.0 | `:benchmark` (`AndroidJUnit4` runner); the same coordinate was already used by debug unit tests. |
+| Robolectric | `4.18.1` | `org.robolectric:robolectric` | MIT | Existing debug test dependency (already pinned); enables `app/src/testDebug` seeder tests and `testOptions.unitTests.isIncludeAndroidResources = true`. |
+
+All P8 licenses were checked in the resolved Gradle cache POMs on 2026-12-17 (Apache-2.0
+for the AndroidX artifacts and plugin). `:benchmark` is a `com.android.test` module with
+`targetProjectPath = ":app"` and `experimentalProperties["android.experimental.self-instrumenting"] = true`;
+it is not a runtime dependency of the app.
+
 ## Module placement
 
 - `:core:designsystem` — Compose BOM/UI/Material3/foundation, Material icons core, preview tooling, Haze (glass surface).
@@ -48,6 +65,8 @@ or MIT.
 - `:feature:gallery` — Paging runtime + Compose, Room Paging, Coil 3 compose + video, Telephoto
   zoomable + flick, Media3 ExoPlayer + UI, DataStore Preferences, plus `:core:designsystem`,
   `:core:model`, `:core:database`, `:core:media`.
+- `:benchmark` — Macrobenchmark JUnit4, UI Automator, AndroidX Test runner/JUnit; debug-signed
+  `benchmarkRelease`/`nonMinifiedRelease` profiling variants only (never distributed).
 - `:core:media` — remains free of network/provider/UI libraries (PRD §4.2); its existing
   hash/staging/thumbnail/upload-stager code is unchanged in P1.
 

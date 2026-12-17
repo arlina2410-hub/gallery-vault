@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -154,6 +155,7 @@ fun SettingsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = spacing.touchTarget)
                         .toggleable(
                             value = reduceTransparency,
                             role = Role.Switch,
@@ -275,6 +277,7 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = spacing.touchTarget)
                             .clickable(role = Role.Button, onClick = onOpenDiagnostics)
                             .padding(horizontal = spacing.lg, vertical = spacing.md),
                         verticalAlignment = Alignment.CenterVertically,

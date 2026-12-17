@@ -46,7 +46,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -129,24 +128,19 @@ internal fun MediaTile(
     val entity = row.entity
     val isVideo = entity.mediaType == MediaType.VIDEO
     val duration = formatter.videoDuration(entity.durationMs)
-    val dateTime = formatter.tileDateTime(entity.sortTimeMs, zoneId)
-    val description = when {
-        isVideo && duration != null -> stringResource(
-            R.string.library_video_description,
-            dateTime,
-            duration,
-        )
-
-        isVideo -> stringResource(R.string.library_video_description_unknown, dateTime)
-        else -> stringResource(R.string.library_photo_description, dateTime)
-    }
-    val favorite = stringResource(R.string.library_favorite)
-    val selectedLabel = stringResource(R.string.library_selected_state)
+    val description = formatTileDescription(
+        typeLabel = stringResource(
+            if (isVideo) R.string.media_video_type else R.string.media_photo_type,
+        ),
+        date = formatter.tileDate(entity.sortTimeMs, zoneId),
+        time = formatter.tileTime(entity.sortTimeMs, zoneId),
+        duration = duration,
+        isFavorite = entity.isFavorite,
+        selected = selected,
+        favoriteLabel = stringResource(R.string.library_favorite),
+        selectedLabel = stringResource(R.string.library_selected_state),
+    )
     val selectLabel = stringResource(R.string.library_select_item)
-    val stateText = listOfNotNull(
-        selectedLabel.takeIf { selected },
-        favorite.takeIf { entity.isFavorite },
-    ).joinToString(", ").takeIf { it.isNotEmpty() }
     val openLabel = stringResource(
         if (isVideo) R.string.library_open_video else R.string.library_open_photo,
     )
@@ -166,7 +160,6 @@ internal fun MediaTile(
             .semantics(mergeDescendants = true) {
                 contentDescription = description
                 this.selected = selected
-                if (stateText != null) stateDescription = stateText
                 if (onLongClick != null) {
                     onLongClick(label = selectLabel) {
                         onLongClick()
@@ -254,6 +247,28 @@ internal fun MediaTile(
     }
 }
 
+/**
+ * TalkBack label for a tile: type, date, time, optional video duration, then favorite and
+ * selected state. Kept as a pure function so the ordering is table-tested.
+ */
+internal fun formatTileDescription(
+    typeLabel: String,
+    date: String,
+    time: String,
+    duration: String?,
+    isFavorite: Boolean,
+    selected: Boolean,
+    favoriteLabel: String,
+    selectedLabel: String,
+): String = buildList {
+    add(typeLabel)
+    add(date)
+    add(time)
+    if (!duration.isNullOrBlank()) add(duration)
+    if (isFavorite) add(favoriteLabel)
+    if (selected) add(selectedLabel)
+}.joinToString(", ")
+
 @Composable
 internal fun MediaPlaceholder(modifier: Modifier = Modifier) {
     val colors = GalleryTheme.colors
@@ -339,12 +354,18 @@ internal fun OnThisDayRow(
             ) {
                 items(items = memories.items, key = { it.key.stableId }) { item ->
                     val isVideo = item.mediaType == MediaType.VIDEO
-                    val date = formatter.tileDate(item.sortTimeMs, zoneId)
-                    val description = if (isVideo) {
-                        stringResource(R.string.library_video_description_unknown, date)
-                    } else {
-                        stringResource(R.string.library_photo_description, date)
-                    }
+                    val description = formatTileDescription(
+                        typeLabel = stringResource(
+                            if (isVideo) R.string.media_video_type else R.string.media_photo_type,
+                        ),
+                        date = formatter.tileDate(item.sortTimeMs, zoneId),
+                        time = formatter.tileTime(item.sortTimeMs, zoneId),
+                        duration = formatter.videoDuration(item.durationMs),
+                        isFavorite = item.isFavorite,
+                        selected = false,
+                        favoriteLabel = stringResource(R.string.library_favorite),
+                        selectedLabel = stringResource(R.string.library_selected_state),
+                    )
                     Box(
                         modifier = Modifier
                             .size(56.dp)
@@ -462,13 +483,16 @@ internal fun LibraryStatusItem(
 private fun LoadingStatus() {
     val colors = GalleryTheme.colors
     val typography = GalleryTheme.typography
+    val loadingLabel = stringResource(R.string.library_loading)
     CircularProgressIndicator(
         color = colors.accent,
         strokeWidth = 2.dp,
-        modifier = Modifier.size(24.dp),
+        modifier = Modifier
+            .size(24.dp)
+            .semantics { contentDescription = loadingLabel },
     )
     Text(
-        text = stringResource(R.string.library_loading),
+        text = loadingLabel,
         style = typography.meta,
         color = colors.inkMuted,
     )

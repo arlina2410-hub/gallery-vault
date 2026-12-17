@@ -91,6 +91,7 @@ private fun HarnessScreen(app: GalleryVaultApp) {
 
             TdlibVersionPanel(host)
             TestDcToggle(app)
+            SyntheticSeedPanel(app)
             if (host.isConfigured) AuthPanel(host) else CredentialsMissingPanel()
             PickMediaPanel(app)
             QueuePanel(app)
@@ -145,6 +146,83 @@ private fun TestDcToggle(app: GalleryVaultApp) {
         }
     }
 }
+@Composable
+private fun SyntheticSeedPanel(app: GalleryVaultApp) {
+    val seeder = remember(app) { DebugSyntheticSeeder(app.database, SystemClock) }
+    val scope = rememberCoroutineScope()
+    var syntheticRows by remember { mutableStateOf<Long?>(null) }
+    var totalRows by remember { mutableStateOf<Long?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+
+    fun refresh() {
+        scope.launch {
+            val current = seeder.status()
+            syntheticRows = current.syntheticRows
+            totalRows = current.totalRows
+        }
+    }
+    LaunchedEffect(seeder) { refresh() }
+
+    fun run(label: String, action: suspend () -> SyntheticSeedResult) {
+        scope.launch {
+            busy = true
+            status = label
+            try {
+                val result = action()
+                syntheticRows = result.syntheticRows
+                totalRows = result.totalRows
+                status = "${result.syntheticRows} synthetic row(s) in ${SyntheticMediaFactory.VOLUME_NAME}"
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                status = "Failed: $label"
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(text = "Synthetic media (debug)", style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = "Debug only. Synthetic rows live in ${SyntheticMediaFactory.VOLUME_NAME} " +
+                    "and never touch real media. Leave this panel to open the Library.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text(
+                text = "Synthetic rows: ${syntheticRows ?: "…"} · total rows: ${totalRows ?: "…"}",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    enabled = !busy,
+                    onClick = {
+                        run("Seeding ${SyntheticMediaFactory.DEFAULT_COUNT} rows…") {
+                            seeder.seed(SyntheticMediaFactory.DEFAULT_COUNT)
+                        }
+                    },
+                ) {
+                    Text("Seed 50,000")
+                }
+                Button(
+                    enabled = !busy,
+                    onClick = { run("Removing synthetic rows…") { seeder.clear() } },
+                ) {
+                    Text("Remove synthetic")
+                }
+            }
+            if (status.isNotEmpty()) {
+                Text(text = status, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
 @Composable
 private fun CredentialsMissingPanel() {
     Card(modifier = Modifier.fillMaxWidth()) {

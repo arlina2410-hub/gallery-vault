@@ -143,6 +143,8 @@ data class OnThisDayItem(
     val dateModifiedSec: Long,
     val sortTimeMs: Long,
     val year: Int,
+    val isFavorite: Boolean = false,
+    val durationMs: Long? = null,
 )
 
 /** Counts for the "On this day" row, built only from rows already visible to the user. */
@@ -389,6 +391,8 @@ fun onThisDayMemories(
                 dateModifiedSec = row.dateModifiedSec,
                 sortTimeMs = row.sortTimeMs,
                 year = date.year,
+                isFavorite = row.isFavorite,
+                durationMs = row.durationMs,
             )
             years += date.year
         }

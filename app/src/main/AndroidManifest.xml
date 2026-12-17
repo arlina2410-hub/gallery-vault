@@ -19,6 +19,9 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.GalleryPoc">
 
+        <!-- Allows Macrobenchmark/Baseline Profile tracing without debuggable builds. -->
+        <profileable android:shell="true" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

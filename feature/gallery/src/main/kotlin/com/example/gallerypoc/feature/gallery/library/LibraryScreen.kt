@@ -40,12 +40,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.pluralStringResource
@@ -85,6 +89,10 @@ import kotlinx.coroutines.launch
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
+
+/** Test tag exposed to UiAutomator for Macrobenchmark/Baseline Profile scroll journeys. */
+const val TIMELINE_GRID_TEST_TAG: String = "timeline_grid"
+
 /** Number of non-paged rows that always sit before the timeline. Kept constant so keys stay stable. */
 internal const val LIBRARY_STATIC_ITEM_COUNT: Int = 4
 
@@ -112,6 +120,7 @@ fun LibraryRoute(
     onOpenAlbums: (() -> Unit)? = null,
     onOpenSearch: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null,
+    onFullyDrawn: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -166,6 +175,7 @@ fun LibraryRoute(
         onFavoriteSelected = viewModel::favoriteSelected,
         onDeleteSelected = viewModel::deleteSelected,
         selectionEvents = viewModel.selectionEvents,
+        onFullyDrawn = onFullyDrawn,
         modifier = modifier,
     )
 }
@@ -202,6 +212,7 @@ fun LibraryScreen(
     onFavoriteSelected: () -> Unit = {},
     onDeleteSelected: () -> Unit = {},
     selectionEvents: Flow<LibrarySelectionEvent> = emptyFlow(),
+    onFullyDrawn: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = GalleryTheme.colors
@@ -259,6 +270,14 @@ fun LibraryScreen(
         uiState.dismissedOnThisDayDate != uiState.today.toString()
     val showContent = layout?.isEmpty == false && items.itemCount > 0
     val selectionActive = selectedKeys.isNotEmpty()
+
+    // Benchmark cold start measures until the first timeline content frame is drawn.
+    LaunchedEffect(showContent) {
+        if (showContent) {
+            withFrameNanos { }
+            onFullyDrawn()
+        }
+    }
 
     var pendingDeleteEntities by remember { mutableStateOf<List<LocalMediaEntity>?>(null) }
     var deleteQueue by remember { mutableStateOf<List<PendingIntent>>(emptyList()) }
@@ -512,6 +531,10 @@ fun LibraryScreen(
             state = gridState,
             modifier = Modifier
                 .fillMaxSize()
+                .semantics {
+                    testTagsAsResourceId = true
+                    testTag = TIMELINE_GRID_TEST_TAG
+                }
                 .pinchToColumns(
                     columns = { latestColumns.value },
                     gridState = gridState,

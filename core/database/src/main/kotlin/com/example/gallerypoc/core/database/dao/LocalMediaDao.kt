@@ -25,6 +25,17 @@ interface LocalMediaDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(media: LocalMediaEntity)
 
+    /** Debug-only synthetic seeding; the caller clears the synthetic volume before inserting. */
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(media: List<LocalMediaEntity>)
+
+    /** Debug-only synthetic cleanup; callers must restrict this to the synthetic volume. */
+    @Query("DELETE FROM local_media WHERE volume_name = :volumeName")
+    suspend fun deleteByVolume(volumeName: String): Int
+
+    @Query("SELECT COUNT(*) FROM local_media WHERE volume_name = :volumeName")
+    suspend fun countByVolume(volumeName: String): Long
+
     @Query("SELECT * FROM local_media WHERE volume_name = :volumeName AND media_store_id = :mediaStoreId")
     suspend fun find(volumeName: String, mediaStoreId: Long): LocalMediaEntity?
 

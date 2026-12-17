@@ -438,24 +438,29 @@ private fun ViewerScreen(
             when {
                 state.items.isEmpty() -> {
                     when {
-                        state.isLoading -> Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = spacing.xl),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            CircularProgressIndicator(
-                                color = colors.accent,
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(32.dp),
-                            )
-                            Spacer(modifier = Modifier.height(spacing.lg))
-                            Text(
-                                text = stringResource(R.string.viewer_loading),
-                                style = typography.meta,
-                                color = colors.inkMuted,
-                            )
+                        state.isLoading -> {
+                            val loadingLabel = stringResource(R.string.viewer_loading)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = spacing.xl),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                CircularProgressIndicator(
+                                    color = colors.accent,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .semantics { contentDescription = loadingLabel },
+                                )
+                                Spacer(modifier = Modifier.height(spacing.lg))
+                                Text(
+                                    text = loadingLabel,
+                                    style = typography.meta,
+                                    color = colors.inkMuted,
+                                )
+                            }
                         }
 
                         state.loadFailed -> ViewerMessage(
@@ -754,22 +759,27 @@ internal fun ViewerPhotoPage(
             )
         }
         when (loadState) {
-            PhotoLoadState.LOADING -> Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                CircularProgressIndicator(
-                    color = colors.accent,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(32.dp),
-                )
-                Spacer(modifier = Modifier.height(spacing.lg))
-                Text(
-                    text = stringResource(R.string.viewer_loading),
-                    style = typography.meta,
-                    color = colors.inkMuted,
-                )
+            PhotoLoadState.LOADING -> {
+                val loadingLabel = stringResource(R.string.viewer_loading)
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    CircularProgressIndicator(
+                        color = colors.accent,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .semantics { contentDescription = loadingLabel },
+                    )
+                    Spacer(modifier = Modifier.height(spacing.lg))
+                    Text(
+                        text = loadingLabel,
+                        style = typography.meta,
+                        color = colors.inkMuted,
+                    )
+                }
             }
 
             PhotoLoadState.FAILED -> Column(

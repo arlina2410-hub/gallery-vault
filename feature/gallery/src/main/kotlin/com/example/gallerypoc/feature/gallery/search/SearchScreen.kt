@@ -3,15 +3,19 @@ package com.example.gallerypoc.feature.gallery.search
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -107,15 +111,20 @@ fun SearchScreen(
     val searchingLabel = stringResource(R.string.search_searching)
     val fieldLabel = stringResource(R.string.search_placeholder)
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(colors.canvas),
     ) {
+        // At 200% font in landscape the title, field and sort chips can outgrow the screen;
+        // cap the header and let it scroll internally so results always keep the lower half.
+        val headerMaxHeight = maxHeight * 0.55f
         Column(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(max = headerMaxHeight)
+                    .verticalScroll(rememberScrollState())
                     .statusBarsPadding()
                     .padding(horizontal = spacing.lg)
                     .padding(top = spacing.md, bottom = spacing.sm),
