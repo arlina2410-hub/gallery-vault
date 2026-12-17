@@ -21,6 +21,7 @@ import com.example.gallerypoc.core.database.MediaIndexTransactions
 import com.example.gallerypoc.core.database.RestoreTransactions
 import com.example.gallerypoc.core.database.RoomBackupTargetRegistrar
 import com.example.gallerypoc.core.model.SystemClock
+import com.example.gallerypoc.feature.gallery.thumbnails.installGalleryImageLoader
 import com.example.gallerypoc.provider.telegram.TdClientConfig
 import com.example.gallerypoc.provider.telegram.TdClientHost
 import com.example.gallerypoc.provider.telegram.TelegramBackupStorageProvider
@@ -63,6 +64,9 @@ class GalleryVaultApp : Application() {
     lateinit var mediaIndexCoordinator: MediaIndexCoordinator
         private set
 
+    lateinit var mediaAccessProvider: AndroidMediaAccessProvider
+        private set
+
     /** Debug builds honour fault specs; release builds compile the no-op. */
     val faultInjector: FaultInjector = FaultInjector()
 
@@ -76,6 +80,7 @@ class GalleryVaultApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        installGalleryImageLoader(this)
         database = GalleryDatabase.open(this)
         val prefs = getSharedPreferences(HARNESS_PREFS, Context.MODE_PRIVATE)
         val testDc = BuildConfig.DEBUG && prefs.getBoolean(KEY_TEST_DC, false)
@@ -90,10 +95,11 @@ class GalleryVaultApp : Application() {
             targetRegistrar = RoomBackupTargetRegistrar(database, SystemClock),
         )
         backupTransactions = BackupTransactions(database, SystemClock)
+        mediaAccessProvider = AndroidMediaAccessProvider(this)
         mediaIndexer = MediaIndexer(
             transactions = MediaIndexTransactions(database, SystemClock),
             source = AndroidMediaStoreSource(this),
-            accessProvider = AndroidMediaAccessProvider(this),
+            accessProvider = mediaAccessProvider,
         )
         mediaIndexCoordinator = MediaIndexCoordinator(
             context = this,

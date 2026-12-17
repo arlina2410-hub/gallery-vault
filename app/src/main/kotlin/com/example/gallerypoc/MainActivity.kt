@@ -1,8 +1,11 @@
 package com.example.gallerypoc
 
+import android.Manifest
 import android.graphics.BitmapFactory
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -34,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,13 +52,18 @@ import com.example.gallerypoc.core.backup.provider.AuthorizationStep
 import com.example.gallerypoc.core.backup.provider.ProviderAuthState
 import com.example.gallerypoc.core.designsystem.theme.GalleryVaultTheme
 import com.example.gallerypoc.core.media.EnqueueOutcome
+import com.example.gallerypoc.core.media.MediaAccess
 import com.example.gallerypoc.core.media.PickedMediaEnqueuer
 import com.example.gallerypoc.core.model.BackupState
 import com.example.gallerypoc.core.model.RemoteIndexEntry
 import com.example.gallerypoc.core.model.RemoteRef
 import com.example.gallerypoc.core.model.SystemClock
+import com.example.gallerypoc.feature.gallery.library.LibraryRoute
+import com.example.gallerypoc.feature.gallery.library.LibraryViewModel
 import com.example.gallerypoc.provider.telegram.TdClientHost
 import com.example.gallerypoc.provider.telegram.TelegramAccount
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.viewmodel.compose.viewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -67,7 +76,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             GalleryVaultTheme {
-                HarnessScreen(app = application as GalleryVaultApp)
+                GalleryVaultRoot(app = application as GalleryVaultApp)
             }
         }
     }
@@ -76,6 +85,69 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         (application as GalleryVaultApp).mediaIndexCoordinator.onResume()
     }
+}
+
+@Composable
+private fun GalleryVaultRoot(app: GalleryVaultApp) {
+    var showHarness by rememberSaveable { mutableStateOf(false) }
+    var mediaAccess by remember { mutableStateOf(app.mediaAccessProvider.currentAccess()) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) {
+        mediaAccess = app.mediaAccessProvider.currentAccess()
+        app.mediaIndexCoordinator.onPermissionChanged()
+    }
+    val requestAccess: () -> Unit = {
+        permissionLauncher.launch(requiredMediaPermissions())
+    }
+
+    LaunchedEffect(Unit) {
+        if (mediaAccess == MediaAccess.NONE) {
+            permissionLauncher.launch(requiredMediaPermissions())
+        }
+    }
+    LifecycleResumeEffect(Unit) {
+        mediaAccess = app.mediaAccessProvider.currentAccess()
+        onPauseOrDispose {}
+    }
+    BackHandler(enabled = showHarness) { showHarness = false }
+
+    if (showHarness) {
+        HarnessScreen(app = app)
+    } else {
+        val context = LocalContext.current
+        val viewModel: LibraryViewModel = viewModel(
+            factory = LibraryViewModel.factory(context, app.database.timelineDao()),
+        )
+        LibraryRoute(
+            viewModel = viewModel,
+            mediaAccess = mediaAccess,
+            onRequestMediaAccess = requestAccess,
+            onOpenMedia = {},
+            onOpenAlbums = null,
+            onOpenSearch = null,
+            onOpenDiagnostics = if (BuildConfig.DEBUG) {
+                { showHarness = true }
+            } else {
+                null
+            },
+        )
+    }
+}
+
+private fun requiredMediaPermissions(): Array<String> = when {
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> arrayOf(
+        Manifest.permission.READ_MEDIA_IMAGES,
+        Manifest.permission.READ_MEDIA_VIDEO,
+        Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+    )
+
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> arrayOf(
+        Manifest.permission.READ_MEDIA_IMAGES,
+        Manifest.permission.READ_MEDIA_VIDEO,
+    )
+
+    else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
 }
 
 @Composable
