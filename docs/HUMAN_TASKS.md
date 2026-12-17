@@ -159,3 +159,42 @@ Prerequisites: H-1, H-2, H-5, H-6 and a debug build with TDLib. The harness enqu
    unsent message after restart; record the observed behaviour in `docs/tdlib-notes.md`.
 3. Expected: the reconciler either adopts the resumed send and waits for its ack, or
    removes the pending message before re-queuing. No duplicate message is produced.
+
+## P4 Library timeline device check (H-5)
+
+Prerequisites: H-5 (device/emulator API 29+ preferred arm64 API 34+), a debug build with at
+least a few hundred test photos/videos spanning several days and months (include a photo from
+today's month/day in an earlier year for On This Day). No live Telegram credentials needed.
+
+1. Fresh install: grant the media permission when prompted. Expected: the Library fills
+   newest-first; denials show the permission empty state with an Allow action; partial access
+   shows the banner and a working Manage action.
+2. Check thumbnails load via `ContentResolver.loadThumbnail` for photos and videos (video badge and
+   duration), and that editing/replacing a file refreshes its thumbnail instead of showing a stale
+   cached one.
+3. Pinch between 3, 4, 5 and 7 columns while deep in the timeline. Expected: the same photo stays
+   under the fingers after each step; headers switch between day (3-5) and month (7); a single
+   continuous pinch can cross multiple steps; the overflow menu shows the same grid sizes and
+   marks the current one.
+4. Scroll through month boundaries: the Living Date rolls to the new day/month; tap it or the
+   overflow "Jump to month" and pick a month; expected jump lands on that month. Drag the scrub
+   thumb: the bubble follows inside the thumb, day/month text updates, and haptics fire at each
+   month boundary.
+5. TalkBack: reach the header date, filter chips, tiles, scrub thumb, overflow menu and Jump to
+   month sheet. Expected: headings/selected states are announced, filters are operable and show a
+   checkmark plus selected state, the scrub thumb supports setProgress and Previous/Next month and
+   Jump to month custom actions, and tiles announce photo/video with date (and favorite state).
+6. Toggle dark mode and set font scale to 200%: Living Date, On This Day and bottom bar must wrap
+   or grow without clipping; the bottom bar stacks and stays clear of the grid and scrub track; glass
+   keeps ink-only text/icons legible over real photos.
+7. On This Day: with a matching earlier-year photo, the row appears at the top with thumbnails and
+   years; dismiss it and relaunch the same day (it stays dismissed), then check it returns on a
+   different date if the clock advances. Tapping a thumbnail currently calls the P5 `onOpenMedia`
+   hook (no viewer in P4).
+8. Scroll deep into the timeline and kill the process (`adb shell am force-stop
+   com.example.gallerypoc`), then relaunch. Expected: the same photo and offset restore once the
+   first page loads; returning from another app keeps position. Change a filter chip: expected reset
+   to the top and cleared saved anchor.
+9. In a debug build, open overflow → Developer diagnostics; expected the Phase 0 harness opens and
+   Back returns to the Library. In a release build the diagnostics item must be absent. Confirm no
+   backup/upload/Telegram UI is reachable from the Library.
