@@ -1,0 +1,64 @@
+<resources>
+    <string name="library_more_options">More options</string>
+    <string name="library_columns_label">Grid size</string>
+    <string name="library_columns_option">%1$d columns</string>
+    <string name="library_jump_to_month">Jump to month</string>
+    <string name="library_jump_to_month_description">Jump to %1$s</string>
+    <string name="library_jump_sheet_title">Jump to month</string>
+    <string name="library_close">Close</string>
+    <string name="library_developer_diagnostics">Developer diagnostics</string>
+
+    <string name="library_filter_all">All</string>
+    <string name="library_filter_camera">Camera</string>
+    <string name="library_filter_videos">Videos</string>
+    <string name="library_filter_favorites">Favorites</string>
+    <string name="library_filter_screenshots">Screenshots</string>
+    <string name="library_filter_downloads">Downloads</string>
+
+    <string name="library_bottom_library">Library</string>
+    <string name="library_bottom_albums">Albums</string>
+    <string name="library_bottom_search">Search</string>
+    <string name="library_coming_soon_state">Coming soon</string>
+
+    <string name="library_loading">Loading photos…</string>
+    <string name="library_error_title">Can\'t load your photos</string>
+    <string name="library_error_body">Something went wrong while reading your library.</string>
+    <string name="library_retry">Try again</string>
+    <string name="library_empty_title">No photos yet</string>
+    <string name="library_empty_body">Photos you take or download show up here.</string>
+    <string name="library_empty_filter_title">No photos match this filter</string>
+    <string name="library_empty_filter_body">Try another filter or show everything.</string>
+    <string name="library_show_all">Show all photos</string>
+
+    <string name="library_permission_title">Allow access to your photos</string>
+    <string name="library_permission_body">GalleryVault needs access to show the photos and videos on this device. Nothing leaves your phone.</string>
+    <string name="library_permission_allow">Allow access</string>
+    <string name="library_partial_title">Showing selected photos only</string>
+    <string name="library_partial_body">You can add more photos at any time.</string>
+    <string name="library_partial_manage">Manage</string>
+
+    <string name="library_on_this_day_title">On this day</string>
+    <string name="library_on_this_day_subtitle">%1$s · %2$s</string>
+    <string name="library_on_this_day_dismiss">Dismiss On this day</string>
+    <string name="library_favorite">Favorite</string>
+    <string name="library_open_photo">Open photo</string>
+    <string name="library_open_video">Open video</string>
+    <string name="library_photo_description">Photo, %1$s</string>
+    <string name="library_video_description">Video, %1$s, %2$s</string>
+    <string name="library_video_description_unknown">Video, %1$s</string>
+
+    <string name="library_scrub_action">Timeline position</string>
+    <string name="library_scrub_state">Showing %1$s</string>
+    <string name="library_previous_month">Previous month</string>
+    <string name="library_next_month">Next month</string>
+
+    <plurals name="library_on_this_day_count">
+        <item quantity="one">%1$d memory</item>
+        <item quantity="other">%1$d memories</item>
+    </plurals>
+
+    <plurals name="library_month_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+</resources>
