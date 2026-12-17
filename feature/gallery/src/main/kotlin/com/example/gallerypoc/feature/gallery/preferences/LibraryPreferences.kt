@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -20,6 +21,7 @@ data class LibraryPreferenceState(
     val columnCount: Int = ColumnCounts.DEFAULT,
     val hiddenBucketIds: Set<String> = emptySet(),
     val dismissedOnThisDayDate: String? = null,
+    val reduceTransparency: Boolean = false,
 )
 
 private val Context.libraryPreferencesDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -42,6 +44,7 @@ class LibraryPreferences(private val dataStore: DataStore<Preferences>) {
                 columnCount = ColumnCounts.normalize(preferences[COLUMN_COUNT] ?: ColumnCounts.DEFAULT),
                 hiddenBucketIds = preferences[HIDDEN_BUCKET_IDS]?.toSet() ?: emptySet(),
                 dismissedOnThisDayDate = preferences[DISMISSED_ON_THIS_DAY],
+                reduceTransparency = preferences[REDUCE_TRANSPARENCY] ?: false,
             )
         }
 
@@ -62,9 +65,14 @@ class LibraryPreferences(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { preferences -> preferences.remove(DISMISSED_ON_THIS_DAY) }
     }
 
+    suspend fun setReduceTransparency(enabled: Boolean) {
+        dataStore.edit { preferences -> preferences[REDUCE_TRANSPARENCY] = enabled }
+    }
+
     companion object {
         private val COLUMN_COUNT = intPreferencesKey("column_count")
         private val HIDDEN_BUCKET_IDS = stringSetPreferencesKey("hidden_bucket_ids")
         private val DISMISSED_ON_THIS_DAY = stringPreferencesKey("dismissed_on_this_day_date")
+        private val REDUCE_TRANSPARENCY = booleanPreferencesKey("reduce_transparency")
     }
 }

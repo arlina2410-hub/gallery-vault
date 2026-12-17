@@ -104,12 +104,14 @@ private object StaticKeys {
 fun LibraryRoute(
     viewModel: LibraryViewModel,
     mediaAccess: MediaAccess,
+    permissionPermanentlyDenied: Boolean = false,
     onRequestMediaAccess: () -> Unit,
+    onOpenSystemSettings: (() -> Unit)? = null,
     onOpenMedia: (ViewerLaunch) -> Unit,
     sharedTileModifier: @Composable (MediaKey) -> Modifier = { Modifier },
     onOpenAlbums: (() -> Unit)? = null,
     onOpenSearch: (() -> Unit)? = null,
-    onOpenDiagnostics: (() -> Unit)? = null,
+    onOpenSettings: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -129,12 +131,14 @@ fun LibraryRoute(
         items = items,
         restoreAnchor = restoreAnchor,
         mediaAccess = mediaAccess,
+        permissionPermanentlyDenied = permissionPermanentlyDenied,
         onFilterChange = viewModel::setFilter,
         onColumnsChange = viewModel::setColumnCount,
         onDismissOnThisDay = viewModel::dismissOnThisDay,
         onSaveAnchor = viewModel::saveScrollAnchor,
         onConsumeRestoreAnchor = viewModel::consumeRestoreAnchor,
         onRequestMediaAccess = onRequestMediaAccess,
+        onOpenSystemSettings = onOpenSystemSettings,
         onOpenMedia = { key ->
             onOpenMedia(
                 ViewerLaunch(
@@ -149,7 +153,7 @@ fun LibraryRoute(
         sharedTileModifier = sharedTileModifier,
         onOpenAlbums = onOpenAlbums,
         onOpenSearch = onOpenSearch,
-        onOpenDiagnostics = onOpenDiagnostics,
+        onOpenSettings = onOpenSettings,
         selectedKeys = selectedKeys,
         pendingShowKey = pendingShowKey,
         onConsumePendingShow = viewModel::consumePendingShow,
@@ -173,16 +177,18 @@ fun LibraryScreen(
     items: LazyPagingItems<TimelineRow>,
     restoreAnchor: ScrollAnchor?,
     mediaAccess: MediaAccess,
+    permissionPermanentlyDenied: Boolean,
     onFilterChange: (TimelineFilter) -> Unit,
     onColumnsChange: (Int) -> Unit,
     onDismissOnThisDay: () -> Unit,
     onSaveAnchor: (String?, Int) -> Unit,
     onConsumeRestoreAnchor: () -> Unit,
     onRequestMediaAccess: () -> Unit,
+    onOpenSystemSettings: (() -> Unit)?,
     onOpenMedia: (MediaKey) -> Unit,
     onOpenAlbums: (() -> Unit)?,
     onOpenSearch: (() -> Unit)?,
-    onOpenDiagnostics: (() -> Unit)?,
+    onOpenSettings: (() -> Unit)?,
     sharedTileModifier: @Composable (MediaKey) -> Modifier = { Modifier },
     selectedKeys: Set<MediaKey> = emptySet(),
     pendingShowKey: MediaKey? = null,
@@ -493,7 +499,7 @@ fun LibraryScreen(
                 onDateClick = { showMonthSheet = true },
                 onColumnsChange = onColumnsChange,
                 onJumpToMonth = { showMonthSheet = true },
-                onOpenDiagnostics = onOpenDiagnostics,
+                onOpenSettings = onOpenSettings,
                 onMeasured = { size -> headerHeightPx = size.height },
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -595,7 +601,9 @@ fun LibraryScreen(
                         loadState = items.loadState.refresh,
                         mediaAccess = mediaAccess,
                         filtered = uiState.filter != TimelineFilter.ALL,
+                        permissionPermanentlyDenied = permissionPermanentlyDenied,
                         onRequestMediaAccess = onRequestMediaAccess,
+                        onOpenSystemSettings = onOpenSystemSettings,
                         onShowAll = { onFilterChange(TimelineFilter.ALL) },
                         onRetry = { items.retry() },
                     )

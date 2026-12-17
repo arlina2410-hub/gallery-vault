@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application>
+        <!-- Debug-only Phase 0 harness, launched from Settings > Developer > Diagnostics. -->
+        <activity
+            android:name=".debug.DebugHarnessActivity"
+            android:exported="false" />
         <!-- Debug-only: exported so `adb shell am broadcast` can install fault specs. -->
         <receiver
             android:name=".debug.DebugFaultReceiver"

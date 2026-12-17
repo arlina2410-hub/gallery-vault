@@ -46,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -79,6 +80,7 @@ internal fun ViewerVideoPage(
     onToggleChrome: () -> Unit,
     onOpenInAnotherApp: () -> Unit,
     sharedModifier: Modifier = Modifier,
+    descriptionOverride: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = GalleryTheme.colors
@@ -141,7 +143,7 @@ internal fun ViewerVideoPage(
 
     val durationForUi = maxOf(durationMs, entity.durationMs ?: 0L)
     val displayPositionMs = scrubPosition?.toLong() ?: positionMs
-    val videoDescription = if (durationForUi > 0L) {
+    val videoDescription = descriptionOverride ?: if (durationForUi > 0L) {
         stringResource(
             R.string.viewer_video_description,
             formatter.tileDate(entity.sortTimeMs, zoneId),
@@ -218,6 +220,7 @@ internal fun ViewerVideoPage(
                         style = typography.body,
                         color = colors.ink,
                         textAlign = TextAlign.Center,
+                        modifier = Modifier.semantics { heading() },
                     )
                     Spacer(modifier = Modifier.height(spacing.sm))
                     TextButton(onClick = onOpenInAnotherApp) {

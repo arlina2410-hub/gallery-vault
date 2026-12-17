@@ -195,9 +195,9 @@ today's month/day in an earlier year for On This Day). No live Telegram credenti
    com.example.gallerypoc`), then relaunch. Expected: the same photo and offset restore once the
    first page loads; returning from another app keeps position. Change a filter chip: expected reset
    to the top and cleared saved anchor.
-9. In a debug build, open overflow → Developer diagnostics; expected the Phase 0 harness opens and
-   Back returns to the Library. In a release build the diagnostics item must be absent. Confirm no
-   backup/upload/Telegram UI is reachable from the Library.
+9. In a debug build, open overflow → Settings → Developer → Diagnostics; expected the Phase 0
+   harness opens and Back returns to Settings. In a release build the diagnostics item must be
+   absent. Confirm no backup/upload/Telegram UI is reachable from the Library.
 
 ## P5 Viewer device check (H-5)
 
@@ -305,3 +305,52 @@ for delete checks only. No live Telegram credentials needed.
    use predictive back; check 200% font and RTL on Albums, Search and their empty/no-results
    states. Confirm logcat has no file names, paths, dates or other PII from selection, albums or
    search.
+
+## P7 States, permissions, Settings and ACTION_VIEW device check (H-5)
+
+Prerequisites: H-5 (device/emulator; ideally API 29, API 33 and API 34+ profiles), a debug build
+and a release build, a library with a few photos/videos, one very large/corrupt photo and one
+corrupt video, and a file manager that can open images/videos. Use test copies for destructive
+checks. No live Telegram credentials needed.
+
+1. Fresh install. Expected: the Library shows the "Allow access to your photos" explanation and
+   "Allow access" button; no system permission dialog appears on launch. Tap Allow access:
+   the system prompt appears for the right API level (storage on API 29–32; photos/videos on
+   API 33; photos/videos with selected-access option on API 34+). Deny once: the explanation
+   returns; deny permanently (or revoke in Settings): "Photo access is turned off" appears with
+   "Open settings", and returning after granting updates the Library without a restart.
+2. Android 14+ partial access: on the prompt choose selected photos/videos. Expected: the
+   Library shows "Showing selected photos only" with "Manage"; tapping Manage opens the system
+   selection sheet, adding a photo makes it appear after returning, and the banner remains
+   accurate. Remove all access and confirm "Not allowed" plus the permission explanation.
+3. Settings photo access: open overflow → Settings. Expected: "Photo access" shows the current
+   state and "Open system settings" opens the app's system settings page; changing permission
+   there updates Library and Settings on return. Repeat step 1 on API 29, 32/33 and 36 so the
+   pre-ask explanation and permanent-denial path are covered on each branch.
+4. States: with no media/permission or a filter with no matches, confirm Library empty copy,
+   "Show all photos", Albums empty/loading/error+Try again, Search prompt/loading/error+Try
+   again/no matches, and Viewer loading/error/no-longer-available copy. Open the corrupt photo:
+   expect "This item can't be opened" with Close; open a very large photo: expect "Loading…"
+   before the image. Open the corrupt video: expect "This video can't be played" and "Open in
+   another app"; the chooser must not list GalleryVault, and if no other handler exists the
+   snackbar appears instead of a crash.
+5. Settings: overflow → Settings; toggle Reduce transparency off/on. Expected: Library header
+   and bottom bar switch between blur (API 31+, non-low-RAM) and solid bars, and the choice
+   survives app restart. Hide an album in Albums, open Settings → Hidden albums: the album is
+   listed sorted by name with its count; tap Show and confirm it disappears from the list and
+   returns to the Library timeline. Confirm the empty and error/loading states for hidden albums,
+   and the app version under About. In a debug build, Developer → Diagnostics opens the Phase 0
+   harness (non-exported) and Back returns to Settings; in a release build no Developer section
+   or harness screen is present.
+6. ACTION_VIEW: from a file manager open a photo and a video with GalleryVault. Expected: each
+   opens immediately using the temporary URI grant (no photo permission prompt required, no
+   Library/Room mutation), the top bar has Back and More only, and More offers only Share and
+   Open in another app (no Favorite, Edit, Use as, Details, Show in Library or Delete). Rotate
+   while open: the item stays. Back or close returns to the file manager. Share and Open in
+   another app open chooser sheets; no entry loops back to GalleryVault. Repeat with a video
+   whose playback fails to confirm the same recovery path.
+7. Accessibility and adaptation: TalkBack on permission/partial banners, empty/error messages
+   (titles are headings), Settings switch (state announced, one focus target), hidden-album
+   Show labels, and external viewer Back/More. At 200% font and RTL verify Settings and state
+   messages wrap without clipping and all actions stay reachable. Check light/dark theme and
+   logcat: no file names, paths, URIs, phone numbers, GPS or keys from P7 flows.

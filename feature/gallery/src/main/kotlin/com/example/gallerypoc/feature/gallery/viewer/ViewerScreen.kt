@@ -123,15 +123,7 @@ private data class PendingDeleteRequest(
 )
 
 @Composable
-fun ViewerRoute(
-    viewModel: ViewerViewModel,
-    launch: ViewerLaunch,
-    onClose: () -> Unit,
-    onShowInLibrary: ((MediaKey) -> Unit)? = null,
-    sharedModifier: @Composable (MediaKey) -> Modifier = { Modifier },
-    modifier: Modifier = Modifier,
-) {
-    val reduceTransparency = GalleryTheme.reduceTransparency
+internal fun DarkSystemBars() {
     val view = LocalView.current
     DisposableEffect(view) {
         val controller = view.context.findActivity()?.window?.let { window ->
@@ -150,6 +142,19 @@ fun ViewerRoute(
             }
         }
     }
+}
+
+@Composable
+fun ViewerRoute(
+    viewModel: ViewerViewModel,
+    launch: ViewerLaunch,
+    onClose: () -> Unit,
+    onShowInLibrary: ((MediaKey) -> Unit)? = null,
+    sharedModifier: @Composable (MediaKey) -> Modifier = { Modifier },
+    modifier: Modifier = Modifier,
+) {
+    val reduceTransparency = GalleryTheme.reduceTransparency
+    DarkSystemBars()
     GalleryVaultTheme(darkTheme = true, reduceTransparency = reduceTransparency) {
         ViewerScreen(
             viewModel = viewModel,
@@ -432,8 +437,8 @@ private fun ViewerScreen(
         ) {
             when {
                 state.items.isEmpty() -> {
-                    if (state.isLoading) {
-                        Column(
+                    when {
+                        state.isLoading -> Column(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(horizontal = spacing.xl),
@@ -452,35 +457,20 @@ private fun ViewerScreen(
                                 color = colors.inkMuted,
                             )
                         }
-                    } else {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = spacing.xl),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.viewer_empty_title),
-                                style = typography.title,
-                                color = colors.ink,
-                                textAlign = TextAlign.Center,
-                            )
-                            Spacer(modifier = Modifier.height(spacing.sm))
-                            Text(
-                                text = stringResource(R.string.viewer_empty_body),
-                                style = typography.body,
-                                color = colors.inkMuted,
-                                textAlign = TextAlign.Center,
-                            )
-                            Spacer(modifier = Modifier.height(spacing.xl))
-                            Button(onClick = closeViewer) {
-                                Text(
-                                    text = stringResource(R.string.viewer_close),
-                                    style = typography.label,
-                                )
-                            }
-                        }
+
+                        state.loadFailed -> ViewerMessage(
+                            title = stringResource(R.string.viewer_error_title),
+                            body = stringResource(R.string.viewer_error_body),
+                            actionLabel = stringResource(R.string.viewer_close),
+                            onAction = closeViewer,
+                        )
+
+                        else -> ViewerMessage(
+                            title = stringResource(R.string.viewer_empty_title),
+                            body = stringResource(R.string.viewer_empty_body),
+                            actionLabel = stringResource(R.string.viewer_close),
+                            onAction = closeViewer,
+                        )
                     }
                 }
 
@@ -513,6 +503,7 @@ private fun ViewerScreen(
                                     }
                                 },
                                 onDismiss = closeViewer,
+                                onLoadErrorClose = closeViewer,
                             )
 
                             MediaType.VIDEO -> ViewerVideoPage(
@@ -638,9 +629,53 @@ private fun ViewerScreen(
     }
 }
 
+private enum class PhotoLoadState {
+    LOADING,
+    LOADED,
+    FAILED,
+}
+
+@Composable
+private fun ViewerMessage(
+    title: String,
+    body: String,
+    actionLabel: String,
+    onAction: () -> Unit,
+) {
+    val colors = GalleryTheme.colors
+    val typography = GalleryTheme.typography
+    val spacing = GalleryTheme.spacing
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = spacing.xl),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = title,
+            style = typography.title,
+            color = colors.ink,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(modifier = Modifier.height(spacing.sm))
+        Text(
+            text = body,
+            style = typography.body,
+            color = colors.inkMuted,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(spacing.xl))
+        Button(onClick = onAction) {
+            Text(text = actionLabel, style = typography.label)
+        }
+    }
+}
+
 @OptIn(ExperimentalTelephotoApi::class)
 @Composable
-private fun ViewerPhotoPage(
+internal fun ViewerPhotoPage(
     entity: LocalMediaEntity,
     chromeVisible: Boolean,
     sharedModifier: Modifier,
@@ -649,8 +684,14 @@ private fun ViewerPhotoPage(
     onToggleChrome: () -> Unit,
     onZoomChanged: (Boolean) -> Unit,
     onDismiss: () -> Unit,
+    onLoadErrorClose: () -> Unit,
+    descriptionOverride: String? = null,
 ) {
     val context = LocalContext.current
+    val colors = GalleryTheme.colors
+    val typography = GalleryTheme.typography
+    val spacing = GalleryTheme.spacing
+    val scope = rememberCoroutineScope()
     val key = entity.mediaKey
     val zoomableState = rememberZoomableState()
     val imageState = rememberZoomableImageState(zoomableState)
@@ -658,12 +699,18 @@ private fun ViewerPhotoPage(
         derivedStateOf { (zoomableState.zoomFraction ?: 0f) > ZOOMED_EPSILON }
     }
     val flickState = rememberFlickToDismissState()
+    var loadState by remember(entity.contentUri) { mutableStateOf(PhotoLoadState.LOADING) }
     val request = remember(context, entity.contentUri) {
         ImageRequest.Builder(context)
             .data(Uri.parse(entity.contentUri))
+            .listener(
+                onStart = { scope.launch { loadState = PhotoLoadState.LOADING } },
+                onSuccess = { _, _ -> scope.launch { loadState = PhotoLoadState.LOADED } },
+                onError = { _, _ -> scope.launch { loadState = PhotoLoadState.FAILED } },
+            )
             .build()
     }
-    val description = stringResource(
+    val description = descriptionOverride ?: stringResource(
         R.string.viewer_photo_description,
         formatter.tileDate(entity.sortTimeMs, zoneId),
     )
@@ -706,11 +753,63 @@ private fun ViewerPhotoPage(
                 onClick = { onToggleChrome() },
             )
         }
+        when (loadState) {
+            PhotoLoadState.LOADING -> Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                CircularProgressIndicator(
+                    color = colors.accent,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(32.dp),
+                )
+                Spacer(modifier = Modifier.height(spacing.lg))
+                Text(
+                    text = stringResource(R.string.viewer_loading),
+                    style = typography.meta,
+                    color = colors.inkMuted,
+                )
+            }
+
+            PhotoLoadState.FAILED -> Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.92f))
+                    .padding(horizontal = spacing.xl),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = stringResource(R.string.viewer_error_title),
+                    style = typography.title,
+                    color = colors.ink,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Spacer(modifier = Modifier.height(spacing.sm))
+                Text(
+                    text = stringResource(R.string.viewer_error_body),
+                    style = typography.body,
+                    color = colors.inkMuted,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(modifier = Modifier.height(spacing.xl))
+                Button(onClick = onLoadErrorClose) {
+                    Text(
+                        text = stringResource(R.string.viewer_close),
+                        style = typography.label,
+                    )
+                }
+            }
+
+            PhotoLoadState.LOADED -> Unit
+        }
     }
 }
 
 @Composable
-private fun ViewerTopBar(
+internal fun ViewerTopBar(
     dateText: String,
     onBack: () -> Unit,
     actionsExpanded: Boolean,
@@ -723,6 +822,7 @@ private fun ViewerTopBar(
     onUseAs: (() -> Unit)?,
     onShowInLibrary: (() -> Unit)?,
     onDelete: (() -> Unit)?,
+    onOpenInAnotherApp: (() -> Unit)? = null,
 ) {
     val colors = GalleryTheme.colors
     val typography = GalleryTheme.typography
@@ -781,8 +881,8 @@ private fun ViewerTopBar(
                     )
                 }
             }
-            if (onToggleFavorite != null || onShare != null || onEdit != null ||
-                onUseAs != null || onShowInLibrary != null || onDelete != null
+            if (onToggleFavorite != null || onShare != null || onOpenInAnotherApp != null ||
+                onEdit != null || onUseAs != null || onShowInLibrary != null || onDelete != null
             ) {
                 Box {
                     IconButton(onClick = { onActionsExpandedChange(true) }) {
@@ -810,6 +910,16 @@ private fun ViewerTopBar(
                                         tint = colors.ink,
                                     )
                                 },
+                            )
+                        }
+                        if (onOpenInAnotherApp != null) {
+                            ViewerMenuItem(
+                                text = stringResource(R.string.viewer_open_in_another_app),
+                                onClick = {
+                                    onActionsExpandedChange(false)
+                                    onOpenInAnotherApp()
+                                },
+                                leading = null,
                             )
                         }
                         if (onToggleFavorite != null) {

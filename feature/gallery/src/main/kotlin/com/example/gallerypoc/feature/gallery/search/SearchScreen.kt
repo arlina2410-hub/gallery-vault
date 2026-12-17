@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -71,6 +72,7 @@ fun SearchRoute(
         onQueryChange = viewModel::onQueryChange,
         onClearQuery = viewModel::clearQuery,
         onSortChange = viewModel::onSortChange,
+        onRetry = viewModel::retry,
         onSelectTab = onSelectTab,
         onOpenMedia = onOpenMedia,
         onShowInLibrary = onShowInLibrary,
@@ -84,6 +86,7 @@ fun SearchScreen(
     onQueryChange: (String) -> Unit,
     onClearQuery: () -> Unit,
     onSortChange: (GallerySort) -> Unit,
+    onRetry: () -> Unit = {},
     onSelectTab: (GalleryTab) -> Unit,
     onOpenMedia: (LocalMediaEntity) -> Unit,
     onShowInLibrary: (LocalMediaEntity) -> Unit,
@@ -247,6 +250,18 @@ fun SearchScreen(
                         )
                     }
 
+                    uiState.failed -> SearchPrompt(
+                        title = stringResource(R.string.search_error_title),
+                        body = stringResource(R.string.search_error_body),
+                    ) {
+                        Button(onClick = onRetry) {
+                            Text(
+                                text = stringResource(R.string.search_retry),
+                                style = typography.label,
+                            )
+                        }
+                    }
+
                     uiState.rows.isEmpty() -> SearchPrompt(
                         title = stringResource(R.string.search_no_results_title),
                         body = stringResource(R.string.search_no_results_body),
@@ -312,6 +327,7 @@ private fun SearchPrompt(
     title: String,
     body: String,
     modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null,
 ) {
     val colors = GalleryTheme.colors
     val typography = GalleryTheme.typography
@@ -337,6 +353,10 @@ private fun SearchPrompt(
             color = colors.inkMuted,
             textAlign = TextAlign.Center,
         )
+        if (action != null) {
+            Spacer(modifier = Modifier.height(spacing.xl))
+            action()
+        }
     }
 }
 

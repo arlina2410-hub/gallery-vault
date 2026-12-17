@@ -390,7 +390,9 @@ internal fun LibraryStatusItem(
     loadState: LoadState,
     mediaAccess: MediaAccess,
     filtered: Boolean,
+    permissionPermanentlyDenied: Boolean,
     onRequestMediaAccess: () -> Unit,
+    onOpenSystemSettings: (() -> Unit)?,
     onShowAll: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
@@ -407,6 +409,14 @@ internal fun LibraryStatusItem(
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
         when {
+            mediaAccess == MediaAccess.NONE && permissionPermanentlyDenied && onOpenSystemSettings != null -> {
+                StatusTitle(stringResource(R.string.library_permission_denied_title))
+                StatusBody(stringResource(R.string.library_permission_denied_body))
+                Button(onClick = onOpenSystemSettings) {
+                    Text(stringResource(R.string.library_permission_open_settings))
+                }
+            }
+
             mediaAccess == MediaAccess.NONE -> {
                 StatusTitle(stringResource(R.string.library_permission_title))
                 StatusBody(stringResource(R.string.library_permission_body))
@@ -471,6 +481,7 @@ private fun StatusTitle(text: String) {
         style = GalleryTheme.typography.title,
         color = GalleryTheme.colors.ink,
         textAlign = TextAlign.Center,
+        modifier = Modifier.semantics { heading() },
     )
 }
 

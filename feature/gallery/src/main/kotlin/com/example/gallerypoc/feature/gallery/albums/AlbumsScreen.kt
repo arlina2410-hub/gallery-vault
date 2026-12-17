@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -24,6 +25,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -44,6 +47,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -81,6 +85,7 @@ fun AlbumsRoute(
         onOpenAlbum = viewModel::openAlbum,
         onCloseAlbum = viewModel::closeAlbum,
         onSetAlbumHidden = viewModel::setAlbumHidden,
+        onRetry = viewModel::retry,
         onSelectTab = onSelectTab,
         onOpenMedia = onOpenMedia,
         onShowInLibrary = onShowInLibrary,
@@ -94,6 +99,7 @@ fun AlbumsScreen(
     onOpenAlbum: (String) -> Unit,
     onCloseAlbum: () -> Unit,
     onSetAlbumHidden: (bucketId: String, hidden: Boolean) -> Unit,
+    onRetry: () -> Unit = {},
     onSelectTab: (GalleryTab) -> Unit,
     onOpenMedia: (LocalMediaEntity) -> Unit,
     onShowInLibrary: (LocalMediaEntity) -> Unit,
@@ -122,10 +128,13 @@ fun AlbumsScreen(
             AlbumsList(
                 albums = uiState.albums,
                 hiddenBucketIds = uiState.hiddenBucketIds,
+                isLoading = uiState.isLoading,
+                loadFailed = uiState.loadFailed,
                 bottomInset = bottomInset,
                 hazeState = hazeState,
                 onOpenAlbum = onOpenAlbum,
                 onSetAlbumHidden = onSetAlbumHidden,
+                onRetry = onRetry,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
@@ -169,10 +178,13 @@ fun AlbumsScreen(
 private fun AlbumsList(
     albums: List<AlbumSummaryRow>,
     hiddenBucketIds: Set<String>,
+    isLoading: Boolean,
+    loadFailed: Boolean,
     bottomInset: Dp,
     hazeState: HazeState,
     onOpenAlbum: (String) -> Unit,
     onSetAlbumHidden: (String, Boolean) -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = GalleryTheme.colors
@@ -194,13 +206,27 @@ private fun AlbumsList(
                 modifier = Modifier.semantics { heading() },
             )
         }
-        if (albums.isEmpty()) {
-            AlbumsEmpty(
+        when {
+            albums.isEmpty() && isLoading -> AlbumsLoading(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
             )
-        } else {
+
+            albums.isEmpty() && loadFailed -> AlbumsError(
+                onRetry = onRetry,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            )
+
+            albums.isEmpty() -> AlbumsEmpty(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            )
+
+            else -> {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 148.dp),
                 modifier = Modifier
@@ -225,6 +251,71 @@ private fun AlbumsList(
                     )
                 }
             }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlbumsLoading(modifier: Modifier = Modifier) {
+    val colors = GalleryTheme.colors
+    val typography = GalleryTheme.typography
+    val spacing = GalleryTheme.spacing
+    val loadingLabel = stringResource(R.string.albums_loading)
+    Column(
+        modifier = modifier.padding(horizontal = spacing.xl),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CircularProgressIndicator(
+            color = colors.accent,
+            strokeWidth = 2.dp,
+            modifier = Modifier
+                .size(32.dp)
+                .semantics { contentDescription = loadingLabel },
+        )
+        Spacer(modifier = Modifier.height(spacing.lg))
+        Text(
+            text = loadingLabel,
+            style = typography.meta,
+            color = colors.inkMuted,
+        )
+    }
+}
+
+@Composable
+private fun AlbumsError(
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = GalleryTheme.colors
+    val typography = GalleryTheme.typography
+    val spacing = GalleryTheme.spacing
+    Column(
+        modifier = modifier.padding(horizontal = spacing.xl),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = stringResource(R.string.albums_error_title),
+            style = typography.title,
+            color = colors.ink,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(modifier = Modifier.height(spacing.sm))
+        Text(
+            text = stringResource(R.string.albums_error_body),
+            style = typography.body,
+            color = colors.inkMuted,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(spacing.xl))
+        Button(onClick = onRetry) {
+            Text(
+                text = stringResource(R.string.albums_retry),
+                style = typography.label,
+            )
         }
     }
 }

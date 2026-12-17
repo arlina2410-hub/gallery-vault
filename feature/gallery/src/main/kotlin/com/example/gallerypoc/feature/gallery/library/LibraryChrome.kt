@@ -82,7 +82,7 @@ internal fun LibraryHeader(
     onDateClick: () -> Unit,
     onColumnsChange: (Int) -> Unit,
     onJumpToMonth: () -> Unit,
-    onOpenDiagnostics: (() -> Unit)?,
+    onOpenSettings: (() -> Unit)?,
     onMeasured: (IntSize) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -215,18 +215,18 @@ internal fun LibraryHeader(
                             )
                         },
                     )
-                    if (onOpenDiagnostics != null) {
+                    if (onOpenSettings != null) {
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    text = stringResource(R.string.library_developer_diagnostics),
+                                    text = stringResource(R.string.library_settings),
                                     style = typography.body,
                                     color = colors.ink,
                                 )
                             },
                             onClick = {
                                 menuExpanded = false
-                                onOpenDiagnostics()
+                                onOpenSettings()
                             },
                             leadingIcon = {
                                 Icon(

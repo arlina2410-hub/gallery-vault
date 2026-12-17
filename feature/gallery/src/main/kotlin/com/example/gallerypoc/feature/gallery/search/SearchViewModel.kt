@@ -13,8 +13,10 @@ import com.example.gallerypoc.core.model.SystemClock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
@@ -32,12 +34,14 @@ data class SearchUiState(
     val settled: Boolean = true,
     val rows: List<SearchListItem> = emptyList(),
     val today: LocalDate = LocalDate.of(1970, 1, 1),
+    val failed: Boolean = false,
 )
 
 private data class SearchSnapshot(
     val text: String,
     val sort: GallerySort,
     val rows: List<SearchListItem>,
+    val failed: Boolean = false,
 )
 
 /**
@@ -62,11 +66,13 @@ class SearchViewModel(
     private val debouncedText: Flow<String> = rawQuery
         .debounce(SEARCH_DEBOUNCE_MS)
         .map { it.trim() }
+    private val retryTrigger = MutableStateFlow(0)
 
     private val snapshots: Flow<SearchSnapshot> = combine(
         debouncedText,
         sortFlow,
-    ) { text, sort -> text to sort }
+        retryTrigger,
+    ) { text, sort, _ -> text to sort }
         .flatMapLatest { (text, sort) ->
             val parsed = SearchQuery.parse(text, zoneId)
             if (parsed.isEmpty) {
@@ -83,6 +89,8 @@ class SearchViewModel(
                         sort = sort,
                         rows = SearchListBuilder.build(entities, sort, zoneId),
                     )
+                }.catch {
+                    emit(SearchSnapshot(text = text, sort = sort, rows = emptyList(), failed = true))
                 }
             }
         }
@@ -98,8 +106,9 @@ class SearchViewModel(
             query = raw,
             sort = sort,
             settled = settled,
-            rows = if (settled) snapshot.rows else emptyList(),
+            rows = if (settled && !snapshot.failed) snapshot.rows else emptyList(),
             today = currentToday(),
+            failed = settled && snapshot.failed,
         )
     }.stateIn(
         viewModelScope,
@@ -122,6 +131,10 @@ class SearchViewModel(
 
     fun onSortChange(sort: GallerySort) {
         savedStateHandle[KEY_SORT] = sort.name
+    }
+
+    fun retry() {
+        retryTrigger.value += 1
     }
 
     private fun currentToday(): LocalDate =

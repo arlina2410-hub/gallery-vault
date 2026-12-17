@@ -17,6 +17,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
@@ -29,6 +30,7 @@ data class ViewerUiState(
     val items: List<LocalMediaEntity> = emptyList(),
     val currentKey: MediaKey? = null,
     val isLoading: Boolean = true,
+    val loadFailed: Boolean = false,
 )
 
 private data class ViewerQuery(
@@ -39,6 +41,7 @@ private data class ViewerQuery(
 private data class ViewerItems(
     val items: List<LocalMediaEntity>,
     val loaded: Boolean,
+    val failed: Boolean = false,
 )
 
 class ViewerViewModel(
@@ -58,13 +61,14 @@ class ViewerViewModel(
                 filter = current.filter.queryName,
                 hiddenBucketIds = TimelineLayout.hiddenBucketList(current.hiddenBucketIds),
             )
-                .map { list -> ViewerItems(items = list, loaded = true) }
-                .onStart { emit(ViewerItems(items = emptyList(), loaded = false)) }
+                .map { list -> ViewerItems(items = list, loaded = true, failed = false) }
+                .onStart { emit(ViewerItems(items = emptyList(), loaded = false, failed = false)) }
+                .catch { emit(ViewerItems(items = emptyList(), loaded = true, failed = true)) }
         }
         .stateIn(
             viewModelScope,
             SharingStarted.Eagerly,
-            ViewerItems(items = emptyList(), loaded = false),
+            ViewerItems(items = emptyList(), loaded = false, failed = false),
         )
 
     val uiState: StateFlow<ViewerUiState> =
@@ -73,6 +77,7 @@ class ViewerViewModel(
                 items = result.items,
                 currentKey = key,
                 isLoading = !result.loaded,
+                loadFailed = result.failed,
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, ViewerUiState())
 
