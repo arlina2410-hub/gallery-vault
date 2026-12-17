@@ -113,4 +113,10 @@ interface LocalMediaDao {
 
     @Query("SELECT COUNT(*) FROM local_media")
     suspend fun count(): Long
+    /** Room-only favorite flag; never touches MediaStore or backup-owned columns. */
+    @Query(
+        "UPDATE local_media SET is_favorite = :favorite " +
+            "WHERE volume_name = :volumeName AND media_store_id = :mediaStoreId",
+    )
+    suspend fun setFavorite(volumeName: String, mediaStoreId: Long, favorite: Boolean): Int
 }

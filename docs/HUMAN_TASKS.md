@@ -198,3 +198,59 @@ today's month/day in an earlier year for On This Day). No live Telegram credenti
 9. In a debug build, open overflow → Developer diagnostics; expected the Phase 0 harness opens and
    Back returns to the Library. In a release build the diagnostics item must be absent. Confirm no
    backup/upload/Telegram UI is reachable from the Library.
+
+## P5 Viewer device check (H-5)
+
+Prerequisites: H-5 (device/emulator, API 29 and API 30+ preferred arm64 API 34+), a debug build
+with a very large photo (e.g. 50 MP), normal photos and videos, a long video, a photo with camera
+EXIF, one photo with GPS, and one deliberately unsupported/corrupt video file. Use test copies for
+delete checks. No live Telegram credentials needed.
+
+1. Open a photo from the Library timeline. Expected: a shared-element transition grows from the
+   tile, the Living Date stays top-left and matches the Library, swiping pages through the same
+   filter/hidden-album order, and predictive back (gesture and system Back) scales/fades toward
+   the Library tile and returns to the same position.
+2. Pinch-zoom deep into the very large photo. Expected: sub-sampled detail stays usable, pan/pinch
+   remain smooth, page swipes are locked only while zoomed, and tapping toggles chrome with the
+   image's labelled Hide/Show controls action. Flick the photo away (while not zoomed): expected it
+   dismisses cleanly. Rotate or resize the window and confirm no stale zoom lock remains.
+3. Play the long video. Expected: it starts muted, one player is reused when paging between videos,
+   leaving the app/page pauses and stops it, and returning to the video restarts cleanly. Scrub to
+   the middle and near the end (position updates, seek lands accurately), toggle mute and verify
+   the state announcement, cycle 0.5×/1×/1.5×/2× speeds, and check the bottom row sits on the
+   gradient scrim over bright frames. Start another audio app / receive a call or plug-unplug
+   headphones: expected audio focus pause/resume or pause on noisy route as appropriate.
+4. Open the deliberately unsupported/corrupt video. Expected: polite announcement of "This video
+   can't be played" with an "Open in another app" button; tapping opens a chooser, and a missing
+   handler shows the unavailable-action snackbar instead of crashing.
+5. Open Details. Expected: date, name, folder, size, resolution, video duration when applicable
+   and available camera EXIF load without blocking the UI. Before tapping "Show location" there
+   must be no `ACCESS_MEDIA_LOCATION` prompt and no coordinates. Tap "Show location": the
+   permission prompt appears; granting shows coordinates for the GPS photo, denying shows the
+   denied message with a "Show location" retry, and a photo without GPS says no location saved.
+   Use the close button (sheet slides away) and swipe dismiss. Confirm no file names, paths, GPS
+   or EXIF values appear in logcat.
+6. Toggle Favorite in More actions: expected no system dialog, an immediate state change and
+   timeline update, and the page does not jump. Force-stop (`adb shell am force-stop
+   com.example.gallerypoc`), relaunch and open the viewer: expected Favorite survived. Share,
+   Edit and Use As open their choosers and cancel cleanly; if no handler exists, the snackbar
+   appears.
+7. Delete on API 30+: tap Delete and expect one system delete dialog with no second in-app
+   confirmation; confirm removes the file and cancel keeps it. Delete on API 29: expect the
+   in-app confirmation first, then the direct delete; if the recoverable security consent appears,
+   grant it and confirm the file is deleted, and verify denial/failure keeps the file with a
+   snackbar. No additional storage permission prompt should appear.
+8. With the viewer open on page N, trigger process death (`adb shell am force-stop
+   com.example.gallerypoc`) and relaunch. Expected: the viewer restores the same query and current
+   item by ID (or clamps to a fallback page if that item disappeared); returning from another app
+   keeps the page. Back closes the viewer and returns to the Library.
+9. TalkBack: open a photo and a video. Expected traversal reaches Back, the Living Date heading,
+   Details and More actions before the media; photo/video tap actions are labelled; video
+   scrubber, play/pause, mute (with state) and speed choices (selected/checkmark) are operable;
+   the error overlay is announced politely. At 200% font and RTL the top date wraps, the sheet
+   scrolls and video controls stay reachable without clipping. In light system theme the status
+   and navigation icons remain light on the black viewer, and chrome stays readable over white
+   or bright frames.
+10. On Android 14+, confirm the viewer intentionally renders Ultra HDR photos without gain-map HDR
+    (the sub-sampling pipeline does not preserve it); this is the documented skip, revisit only if
+    the pipeline gains gain-map support.

@@ -61,4 +61,68 @@
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
     </plurals>
+
+    <string name="viewer_back">Back</string>
+    <string name="viewer_details">Details</string>
+    <string name="viewer_actions">More actions</string>
+    <string name="viewer_close">Close</string>
+    <string name="viewer_share">Share</string>
+    <string name="viewer_favorite">Favorite</string>
+    <string name="viewer_unfavorite">Remove favorite</string>
+    <string name="viewer_edit">Edit</string>
+    <string name="viewer_use_as">Use as</string>
+    <string name="viewer_delete">Delete</string>
+    <string name="viewer_share_chooser_title">Share with</string>
+    <string name="viewer_edit_chooser_title">Edit with</string>
+    <string name="viewer_use_as_chooser_title">Use as</string>
+    <string name="viewer_photo_description">Photo, %1$s</string>
+    <string name="viewer_video_description">Video, %1$s, %2$s</string>
+    <string name="viewer_loading">Loading…</string>
+    <string name="viewer_empty_title">This item is no longer available</string>
+    <string name="viewer_empty_body">It may have been deleted or hidden from the gallery.</string>
+
+    <string name="viewer_play">Play</string>
+    <string name="viewer_pause">Pause</string>
+    <string name="viewer_unmute">Turn sound on</string>
+    <string name="viewer_mute">Mute</string>
+    <string name="viewer_muted_state">Muted</string>
+    <string name="viewer_sound_on_state">Sound on</string>
+    <string name="viewer_playback_speed">Playback speed</string>
+    <string name="viewer_playback_speed_state">Playback speed %1$s</string>
+    <string name="viewer_scrubber">Video position</string>
+    <string name="viewer_show_chrome">Show controls</string>
+    <string name="viewer_hide_chrome">Hide controls</string>
+    <string name="viewer_video_error">This video can\'t be played</string>
+    <string name="viewer_open_in_another_app">Open in another app</string>
+    <string name="viewer_open_with_chooser_title">Open with</string>
+
+    <string name="viewer_action_unavailable">No app can handle this action</string>
+    <string name="viewer_delete_failed">Couldn\'t delete this item</string>
+    <string name="viewer_delete_photo_title">Delete this photo?</string>
+    <string name="viewer_delete_video_title">Delete this video?</string>
+    <string name="viewer_delete_body">This removes it from your device.</string>
+    <string name="viewer_delete_confirm">Delete</string>
+    <string name="viewer_delete_cancel">Cancel</string>
+
+    <string name="viewer_info_date">Date</string>
+    <string name="viewer_info_name">Name</string>
+    <string name="viewer_info_folder">Folder</string>
+    <string name="viewer_info_size">Size</string>
+    <string name="viewer_info_resolution">Resolution</string>
+    <string name="viewer_info_duration">Duration</string>
+    <string name="viewer_info_camera_section">Camera</string>
+    <string name="viewer_info_camera">Model</string>
+    <string name="viewer_info_lens">Lens</string>
+    <string name="viewer_info_aperture">Aperture</string>
+    <string name="viewer_info_shutter">Shutter</string>
+    <string name="viewer_info_iso">ISO</string>
+    <string name="viewer_info_focal_length">Focal length</string>
+    <string name="viewer_info_location_section">Location</string>
+    <string name="viewer_info_show_location">Show location</string>
+    <string name="viewer_info_reading_location">Reading location…</string>
+    <string name="viewer_info_location_none">No location saved in this photo</string>
+    <string name="viewer_info_location_unavailable">Location isn\'t available for this photo</string>
+    <string name="viewer_info_location_denied">Location access wasn\'t granted</string>
+    <string name="viewer_info_reading">Reading details…</string>
+    <string name="viewer_unknown_value">—</string>
 </resources>

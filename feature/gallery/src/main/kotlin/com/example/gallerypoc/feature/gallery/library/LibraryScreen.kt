@@ -42,6 +42,8 @@ import com.example.gallerypoc.core.designsystem.theme.GalleryTheme
 import com.example.gallerypoc.core.media.MediaAccess
 import com.example.gallerypoc.feature.gallery.timeline.MediaKey
 import com.example.gallerypoc.feature.gallery.timeline.TimelineFilter
+import com.example.gallerypoc.feature.gallery.viewer.ViewerLaunch
+import com.example.gallerypoc.feature.gallery.viewer.mediaKey
 import com.example.gallerypoc.feature.gallery.timeline.TimelineFormatter
 import com.example.gallerypoc.feature.gallery.timeline.TimelineLayout
 import com.example.gallerypoc.feature.gallery.timeline.TimelineLayoutEntry
@@ -77,7 +79,8 @@ fun LibraryRoute(
     viewModel: LibraryViewModel,
     mediaAccess: MediaAccess,
     onRequestMediaAccess: () -> Unit,
-    onOpenMedia: (MediaKey) -> Unit,
+    onOpenMedia: (ViewerLaunch) -> Unit,
+    sharedTileModifier: @Composable (MediaKey) -> Modifier = { Modifier },
     onOpenAlbums: (() -> Unit)? = null,
     onOpenSearch: (() -> Unit)? = null,
     onOpenDiagnostics: (() -> Unit)? = null,
@@ -92,6 +95,7 @@ fun LibraryRoute(
         onPauseOrDispose {}
     }
 
+    val layoutMode = TimelineLayoutMode.forColumns(uiState.columns)
     LibraryScreen(
         uiState = uiState,
         items = items,
@@ -103,7 +107,18 @@ fun LibraryRoute(
         onSaveAnchor = viewModel::saveScrollAnchor,
         onConsumeRestoreAnchor = viewModel::consumeRestoreAnchor,
         onRequestMediaAccess = onRequestMediaAccess,
-        onOpenMedia = onOpenMedia,
+        onOpenMedia = { key ->
+            onOpenMedia(
+                ViewerLaunch(
+                    key = key,
+                    filter = uiState.filter,
+                    hiddenBucketIds = uiState.hiddenBucketIds,
+                    layoutMode = layoutMode,
+                    today = uiState.today,
+                ),
+            )
+        },
+        sharedTileModifier = sharedTileModifier,
         onOpenAlbums = onOpenAlbums,
         onOpenSearch = onOpenSearch,
         onOpenDiagnostics = onOpenDiagnostics,
@@ -128,6 +143,7 @@ fun LibraryScreen(
     onOpenAlbums: (() -> Unit)?,
     onOpenSearch: (() -> Unit)?,
     onOpenDiagnostics: (() -> Unit)?,
+    sharedTileModifier: @Composable (MediaKey) -> Modifier = { Modifier },
     modifier: Modifier = Modifier,
 ) {
     val colors = GalleryTheme.colors
@@ -389,7 +405,9 @@ fun LibraryScreen(
                         formatter = formatter,
                         zoneId = zoneId,
                         onClick = { onOpenMedia(row.key) },
-                        modifier = Modifier.animateItem(),
+                        modifier = Modifier
+                            .animateItem()
+                            .then(sharedTileModifier(row.entity.mediaKey)),
                     )
 
                     null -> {

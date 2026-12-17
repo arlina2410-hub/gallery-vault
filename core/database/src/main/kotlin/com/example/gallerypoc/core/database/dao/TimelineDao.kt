@@ -84,4 +84,25 @@ interface TimelineDao {
             "ORDER BY sort_time_ms DESC, media_store_id DESC, volume_name DESC",
     )
     fun observeTimelineRows(filter: String, hiddenBucketIds: List<String>): Flow<List<TimelineSortRow>>
+
+    /**
+     * Same visibility, filter and ordering contract as [page] for the P5 viewer pager.
+     * Changes to the library re-emit the list; callers keep their current item keyed by ID.
+     */
+    @Query(
+        "SELECT * FROM local_media " +
+            "WHERE source_status IN ('PRESENT', 'MODIFIED') " +
+            "AND bucket_id NOT IN (:hiddenBucketIds) " +
+            "AND (:filter = 'ALL' " +
+            "OR (:filter = 'CAMERA' AND lower(bucket_name) = 'camera') " +
+            "OR (:filter = 'VIDEOS' AND media_type = 'VIDEO') " +
+            "OR (:filter = 'FAVORITES' AND is_favorite = 1) " +
+            "OR (:filter = 'SCREENSHOTS' AND lower(bucket_name) = 'screenshots') " +
+            "OR (:filter = 'DOWNLOADS' AND lower(bucket_name) IN ('download', 'downloads'))) " +
+            "ORDER BY sort_time_ms DESC, media_store_id DESC, volume_name DESC",
+    )
+    fun observeFilteredMedia(
+        filter: String,
+        hiddenBucketIds: List<String>,
+    ): Flow<List<LocalMediaEntity>>
 }

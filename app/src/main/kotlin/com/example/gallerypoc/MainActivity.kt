@@ -11,6 +11,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +55,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.gallerypoc.core.backup.provider.AuthorizationStep
 import com.example.gallerypoc.core.backup.provider.ProviderAuthState
+import com.example.gallerypoc.core.database.MediaIndexTransactions
+import com.example.gallerypoc.core.designsystem.theme.GalleryTheme
 import com.example.gallerypoc.core.designsystem.theme.GalleryVaultTheme
 import com.example.gallerypoc.core.media.EnqueueOutcome
 import com.example.gallerypoc.core.media.MediaAccess
@@ -60,6 +67,11 @@ import com.example.gallerypoc.core.model.RemoteRef
 import com.example.gallerypoc.core.model.SystemClock
 import com.example.gallerypoc.feature.gallery.library.LibraryRoute
 import com.example.gallerypoc.feature.gallery.library.LibraryViewModel
+import com.example.gallerypoc.feature.gallery.timeline.MediaKey
+import com.example.gallerypoc.feature.gallery.viewer.ViewerLaunch
+import com.example.gallerypoc.feature.gallery.viewer.ViewerRoute
+import com.example.gallerypoc.feature.gallery.viewer.ViewerViewModel
+import com.example.gallerypoc.feature.gallery.viewer.viewerSharedKey
 import com.example.gallerypoc.provider.telegram.TdClientHost
 import com.example.gallerypoc.provider.telegram.TelegramAccount
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -87,9 +99,22 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private sealed interface GalleryDestination {
+    data object Library : GalleryDestination
+    data class Viewer(val launch: ViewerLaunch) : GalleryDestination
+}
+
+private val ViewerLaunchSaver: Saver<ViewerLaunch?, List<String>> = Saver(
+    save = { launch -> launch?.toSaveableList() ?: emptyList() },
+    restore = { values -> ViewerLaunch.fromSaveableList(values) },
+)
+
 @Composable
 private fun GalleryVaultRoot(app: GalleryVaultApp) {
     var showHarness by rememberSaveable { mutableStateOf(false) }
+    var viewerLaunch by rememberSaveable(stateSaver = ViewerLaunchSaver) {
+        mutableStateOf<ViewerLaunch?>(null)
+    }
     var mediaAccess by remember { mutableStateOf(app.mediaAccessProvider.currentAccess()) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -116,22 +141,70 @@ private fun GalleryVaultRoot(app: GalleryVaultApp) {
         HarnessScreen(app = app)
     } else {
         val context = LocalContext.current
-        val viewModel: LibraryViewModel = viewModel(
+        val libraryViewModel: LibraryViewModel = viewModel(
             factory = LibraryViewModel.factory(context, app.database.timelineDao()),
         )
-        LibraryRoute(
-            viewModel = viewModel,
-            mediaAccess = mediaAccess,
-            onRequestMediaAccess = requestAccess,
-            onOpenMedia = {},
-            onOpenAlbums = null,
-            onOpenSearch = null,
-            onOpenDiagnostics = if (BuildConfig.DEBUG) {
-                { showHarness = true }
-            } else {
-                null
-            },
+        val viewerViewModel: ViewerViewModel = viewModel(
+            factory = ViewerViewModel.factory(
+                timelineDao = app.database.timelineDao(),
+                mediaIndexTransactions = MediaIndexTransactions(app.database, SystemClock),
+            ),
         )
+        val destination = viewerLaunch?.let(GalleryDestination::Viewer)
+            ?: GalleryDestination.Library
+        val motion = GalleryTheme.motion
+        val heroBoundsTransform = remember(motion) {
+            BoundsTransform { _, _ ->
+                spring(
+                    dampingRatio = motion.hero.dampingRatio,
+                    stiffness = motion.hero.stiffness,
+                )
+            }
+        }
+        SharedTransitionLayout {
+            val sharedScope = this
+            AnimatedContent(
+                targetState = destination,
+                contentKey = { target -> target is GalleryDestination.Viewer },
+                label = "library-viewer",
+            ) { target ->
+                val visibilityScope = this
+                val sharedTileModifier: @Composable (MediaKey) -> Modifier = { key ->
+                    with(sharedScope) {
+                        Modifier.sharedElement(
+                            sharedContentState = rememberSharedContentState(
+                                key = key.viewerSharedKey(),
+                            ),
+                            animatedVisibilityScope = visibilityScope,
+                            boundsTransform = heroBoundsTransform,
+                        )
+                    }
+                }
+                when (target) {
+                    GalleryDestination.Library -> LibraryRoute(
+                        viewModel = libraryViewModel,
+                        mediaAccess = mediaAccess,
+                        onRequestMediaAccess = requestAccess,
+                        onOpenMedia = { launch -> viewerLaunch = launch },
+                        sharedTileModifier = sharedTileModifier,
+                        onOpenAlbums = null,
+                        onOpenSearch = null,
+                        onOpenDiagnostics = if (BuildConfig.DEBUG) {
+                            { showHarness = true }
+                        } else {
+                            null
+                        },
+                    )
+
+                    is GalleryDestination.Viewer -> ViewerRoute(
+                        viewModel = viewerViewModel,
+                        launch = target.launch,
+                        onClose = { viewerLaunch = null },
+                        sharedModifier = sharedTileModifier,
+                    )
+                }
+            }
+        }
     }
 }
 

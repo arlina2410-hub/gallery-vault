@@ -76,6 +76,11 @@ class TimelinePagingSourceTest {
             filter: String,
             hiddenBucketIds: List<String>,
         ): Flow<List<TimelineSortRow>> = flowOf(emptyList())
+
+        override fun observeFilteredMedia(
+            filter: String,
+            hiddenBucketIds: List<String>,
+        ): Flow<List<LocalMediaEntity>> = flowOf(entities)
     }
 
     @Test

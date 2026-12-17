@@ -78,6 +78,12 @@ class MediaIndexTransactions(
     suspend fun markAllNotVisible(volumeName: String): Int =
         database.withTransaction { localMedia.markAllNotVisible(volumeName) }
 
+    /** P5 Favorite action: Room-only update, inside the write coordinator's transaction. */
+    suspend fun setFavorite(volumeName: String, mediaStoreId: Long, favorite: Boolean): Boolean =
+        database.withTransaction {
+            localMedia.setFavorite(volumeName, mediaStoreId, favorite) > 0
+        }
+
     suspend fun idStatuses(volumeName: String): List<LocalMediaIdStatus> =
         localMedia.idStatuses(volumeName)
 
